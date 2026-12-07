@@ -1,10 +1,10 @@
 import type { CrewMember, Job, PackItem, VehicleCheck, ChecklistItem } from '../types'
 
 export const CREW: CrewMember[] = [
-  { id: 'c1', name: 'Mike Torres', role: 'Trowel Man', pin: '1234', title: 'Foreman', onSite: true },
-  { id: 'c2', name: 'Jose Ramirez', role: 'Mixer', pin: '2345', title: 'Installer', onSite: true },
-  { id: 'c3', name: 'Ana Patel', role: 'Base Slinger', pin: '3456', title: 'Installer', onSite: true },
-  { id: 'c4', name: 'Devon Clark', role: 'Base Hangers', pin: '4567', title: 'Installer', onSite: false },
+  { id: 'c1', name: 'Mike Torres', role: 'Trowel Man', title: 'Foreman', onSite: true },
+  { id: 'c2', name: 'Jose Ramirez', role: 'Mixer', title: 'Installer', onSite: true },
+  { id: 'c3', name: 'Ana Patel', role: 'Base Slinger', title: 'Installer', onSite: true },
+  { id: 'c4', name: 'Devon Clark', role: 'Base Hangers', title: 'Installer', onSite: false },
 ]
 
 const defaultPack = (): PackItem[] => [

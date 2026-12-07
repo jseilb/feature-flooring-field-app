@@ -37,7 +37,7 @@ interface AppState {
   crew: CrewMember[]
   outbox: OutboxItem[]
   flushing: boolean
-  login: (pin: string) => boolean
+  login: (crewId: string) => boolean
   logout: () => Promise<void>
   getJob: (id: string) => Job | undefined
   patchJob: (id: string, patch: Partial<Job>, op?: OutboxItem['op']) => Promise<void>
@@ -139,8 +139,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   )
 
   const login = useCallback(
-    (pin: string) => {
-      const member = crew.find((c) => c.pin === pin) ?? CREW.find((c) => c.pin === pin)
+    (crewId: string) => {
+      const member = crew.find((c) => c.id === crewId) ?? CREW.find((c) => c.id === crewId)
       if (!member) return false
       const session: SessionUser = {
         id: member.id,

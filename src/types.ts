@@ -29,7 +29,6 @@ export interface CrewMember {
   id: string
   name: string
   role: CrewRole
-  pin: string
   title: string
   onSite: boolean
 }

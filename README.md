@@ -16,14 +16,11 @@ npm run build
 npm run preview
 ```
 
-## Demo login
+## Demo sign-in
 
-| PIN  | Crew          | Role      |
-|------|---------------|-----------|
-| 1234 | Mike Torres   | Foreman   |
-| 2345 | Jose Ramirez  | Installer |
-| 3456 | Ana Patel     | Installer |
-| 4567 | Devon Clark   | Installer |
+Open the app and tap a crew name (for example Mike Torres / Foreman). No password for this mock pilot.
+
+Crew: Mike Torres, Jose Ramirez, Ana Patel, Devon Clark.
 
 ## Flows
 
