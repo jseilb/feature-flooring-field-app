@@ -2,7 +2,6 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { BottomNav } from '../components/BottomNav'
 import { useApp } from '../context/AppContext'
-import { isHubspotLive } from '../lib/hubspot'
 import { formatWhen } from '../lib/format'
 
 export function Account() {
@@ -31,7 +30,7 @@ export function Account() {
         <div className="section-label">Sync</div>
         <div className="card">
           <p style={{ marginTop: 0 }}>
-            HubSpot client: <strong>{isHubspotLive() ? 'token present (stub)' : 'mock mode'}</strong>
+            HubSpot client: <strong>mock mode</strong> (no browser token)
           </p>
           <p className="muted">
             Outbox pending: <strong>{outbox.length}</strong>
