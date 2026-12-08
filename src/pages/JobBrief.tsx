@@ -227,7 +227,7 @@ export function JobBrief() {
                   <button
                     key={row.key}
                     type="button"
-                    className="crew-pick"
+                    className="btn crew-pick"
                     onClick={() => void patchOpsChecklist(job.id, { [row.key]: !on })}
                   >
                     <span className="crew-pick-name">{row.label}</span>
