@@ -138,6 +138,36 @@ a {
   flex-shrink: 0;
 }
 
+.brand-logo {
+  display: block;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+.brand-logo-mark {
+  width: 48px;
+  height: 44px;
+  border-radius: var(--radius);
+  background: #050505;
+  border: 1px solid var(--border);
+  padding: 2px;
+}
+
+.brand-logo-stacked {
+  width: min(280px, 88%);
+  height: auto;
+  margin: 0 auto;
+}
+
+.brand-logo-horizontal {
+  width: min(260px, 90%);
+  height: auto;
+}
+
+.login-logo {
+  margin-bottom: 4px;
+}
+
 .hazard-stripe {
   height: 8px;
   width: 100%;

@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { BottomNav } from '../components/BottomNav'
+import { BrandMark } from '../components/BrandMark'
 import { MonthCalendar } from '../components/MonthCalendar'
 import { useApp } from '../context/AppContext'
 import {
@@ -78,7 +79,7 @@ export function EstimatorBoard() {
       <div className="page">
         <div className="page-header">
           <div className="brand-row">
-            <div className="brand-mark">FF</div>
+            <BrandMark variant="mark" />
             <div>
               <h1>Appointments</h1>
               <p className="page-sub">

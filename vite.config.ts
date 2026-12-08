@@ -7,13 +7,20 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
+      includeAssets: [
+        'favicon.png',
+        'apple-touch-icon.png',
+        'brand/logo-stacked.png',
+        'brand/logo-horizontal.png',
+        'brand/mark-stacked.png',
+        'brand/wordmark-feature.png',
+      ],
       manifest: {
         name: 'Feature Flooring Field',
         short_name: 'FF Field',
         description: 'Feature Flooring field crew PWA — jobs, inventory, photos, closeout',
-        theme_color: '#6B1A24',
-        background_color: '#050505',
+        theme_color: '#1A0508',
+        background_color: '#0a0708',
         display: 'standalone',
         orientation: 'portrait',
         start_url: '/',

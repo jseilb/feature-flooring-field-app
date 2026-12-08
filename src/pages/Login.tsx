@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { BrandMark } from '../components/BrandMark'
 import { useApp } from '../context/AppContext'
 import type { AppRole } from '../types'
 
@@ -10,12 +11,9 @@ export function Login() {
 
   return (
     <div className="login-screen">
-      <div className="brand-mark" style={{ width: 56, height: 56, fontSize: '1.4rem' }}>
-        FF
-      </div>
+      <BrandMark variant="stacked" className="login-logo" />
       <div className="hazard-stripe" aria-hidden="true" />
-      <h1>Feature Flooring</h1>
-      <p className="muted serial-id">Field ops · sample data · phone trial · build 61af21f+</p>
+      <p className="muted serial-id">Field ops · sample data · phone trial</p>
 
       {!role ? (
         <>
