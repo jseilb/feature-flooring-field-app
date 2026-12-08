@@ -7,13 +7,15 @@ import {
   useState,
   type ReactNode,
 } from 'react'
-import { CREW } from '../data/mock'
+import { CREW, ESTIMATORS } from '../data/mock'
 import {
   enqueueOutbox,
+  loadAppointments,
   loadJobs,
   loadOutbox,
   loadSession,
   removeOutbox,
+  saveAppointment,
   saveJob,
   saveSession,
   uid,
@@ -21,12 +23,16 @@ import {
 import * as hubspot from '../lib/hubspot'
 import type {
   ActiveStatus,
+  Appointment,
+  AppRole,
   CrewMember,
+  EstimatorMember,
   Job,
   OutboxItem,
   PipelineStage,
   SessionUser,
   SiteReady,
+  TakeoffFile,
 } from '../types'
 
 interface AppState {
@@ -34,12 +40,16 @@ interface AppState {
   online: boolean
   user: SessionUser | null
   jobs: Job[]
+  appointments: Appointment[]
   crew: CrewMember[]
+  estimators: EstimatorMember[]
   outbox: OutboxItem[]
   flushing: boolean
-  login: (crewId: string) => boolean
+  loginCrew: (crewId: string) => boolean
+  loginEstimator: (estimatorId: string) => boolean
   logout: () => Promise<void>
   getJob: (id: string) => Job | undefined
+  getAppointment: (id: string) => Appointment | undefined
   patchJob: (id: string, patch: Partial<Job>, op?: OutboxItem['op']) => Promise<void>
   setActiveStatus: (id: string, status: ActiveStatus) => Promise<void>
   setSiteReady: (id: string, value: SiteReady, notes?: string) => Promise<void>
@@ -63,6 +73,8 @@ interface AppState {
     dataUrl: string,
   ) => Promise<void>
   saveCloseout: (jobId: string, notes: string) => Promise<void>
+  addAppointmentNote: (id: string, text: string) => Promise<void>
+  attachTakeoff: (id: string, file: Omit<TakeoffFile, 'id' | 'attachedAt'>) => Promise<void>
   flushOutbox: () => Promise<{ flushed: number; failed: number }>
 }
 
@@ -79,7 +91,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [online, setOnline] = useState(typeof navigator !== 'undefined' ? navigator.onLine : true)
   const [user, setUser] = useState<SessionUser | null>(null)
   const [jobs, setJobs] = useState<Job[]>([])
+  const [appointments, setAppointments] = useState<Appointment[]>([])
   const [crew, setCrew] = useState<CrewMember[]>(() => CREW.map((c) => ({ ...c })))
+  const [estimators] = useState<EstimatorMember[]>(() => ESTIMATORS.map((e) => ({ ...e })))
   const [outbox, setOutbox] = useState<OutboxItem[]>([])
   const [flushing, setFlushing] = useState(false)
 
@@ -90,10 +104,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let cancelled = false
     ;(async () => {
-      const [session, loaded] = await Promise.all([loadSession(), loadJobs()])
+      const [session, loadedJobs, loadedAppts] = await Promise.all([
+        loadSession(),
+        loadJobs(),
+        loadAppointments(),
+      ])
       if (cancelled) return
       setUser(session)
-      setJobs(loaded)
+      setJobs(loadedJobs)
+      setAppointments(loadedAppts)
       await refreshOutbox()
       setReady(true)
     })()
@@ -138,7 +157,20 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [enqueue],
   )
 
-  const login = useCallback(
+  const persistAppointment = useCallback(
+    async (
+      next: Appointment,
+      op: OutboxItem['op'] = 'update_appointment',
+      extra?: Record<string, unknown>,
+    ) => {
+      await saveAppointment(next)
+      setAppointments((prev) => prev.map((a) => (a.id === next.id ? next : a)))
+      await enqueue(next.id, op, { hubspotDealId: next.hubspotDealId, ...extra })
+    },
+    [enqueue],
+  )
+
+  const loginCrew = useCallback(
     (crewId: string) => {
       const member = crew.find((c) => c.id === crewId) ?? CREW.find((c) => c.id === crewId)
       if (!member) return false
@@ -146,6 +178,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         id: member.id,
         name: member.name,
         title: member.title,
+        appRole: 'crew' satisfies AppRole,
         role: member.role,
       }
       void saveSession(session)
@@ -155,12 +188,35 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [crew],
   )
 
+  const loginEstimator = useCallback(
+    (estimatorId: string) => {
+      const member =
+        estimators.find((e) => e.id === estimatorId) ??
+        ESTIMATORS.find((e) => e.id === estimatorId)
+      if (!member) return false
+      const session: SessionUser = {
+        id: member.id,
+        name: member.name,
+        title: member.title,
+        appRole: 'estimator',
+      }
+      void saveSession(session)
+      setUser(session)
+      return true
+    },
+    [estimators],
+  )
+
   const logout = useCallback(async () => {
     await saveSession(null)
     setUser(null)
   }, [])
 
   const getJob = useCallback((id: string) => jobs.find((j) => j.id === id), [jobs])
+  const getAppointment = useCallback(
+    (id: string) => appointments.find((a) => a.id === id),
+    [appointments],
+  )
 
   const patchJob = useCallback(
     async (id: string, patch: Partial<Job>, op: OutboxItem['op'] = 'update_job') => {
@@ -348,6 +404,46 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [enqueue, jobs, persistJob],
   )
 
+  const addAppointmentNote = useCallback(
+    async (id: string, text: string) => {
+      const appt = appointments.find((a) => a.id === id)
+      if (!appt || !user || !text.trim()) return
+      const note = {
+        id: uid('note'),
+        author: user.name,
+        text: text.trim(),
+        createdAt: new Date().toISOString(),
+      }
+      const next = { ...appt, notes: [note, ...appt.notes] }
+      await saveAppointment(next)
+      setAppointments((prev) => prev.map((a) => (a.id === next.id ? next : a)))
+      await enqueue(id, 'add_appointment_note', {
+        hubspotDealId: appt.hubspotDealId,
+        body: `${note.author}: ${note.text}`,
+      })
+    },
+    [appointments, enqueue, user],
+  )
+
+  const attachTakeoff = useCallback(
+    async (id: string, file: Omit<TakeoffFile, 'id' | 'attachedAt'>) => {
+      const appt = appointments.find((a) => a.id === id)
+      if (!appt) return
+      const takeoff: TakeoffFile = {
+        id: uid('to'),
+        ...file,
+        attachedAt: new Date().toISOString(),
+      }
+      const next = { ...appt, takeoffs: [takeoff, ...appt.takeoffs] }
+      await persistAppointment(next, 'attach_takeoff', {
+        fileName: takeoff.name,
+        mimeType: takeoff.mimeType,
+        size: takeoff.size,
+      })
+    },
+    [appointments, persistAppointment],
+  )
+
   const flushOutbox = useCallback(async () => {
     setFlushing(true)
     let flushed = 0
@@ -357,7 +453,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       for (const item of items) {
         const dealId = String(item.payload.hubspotDealId ?? '')
         let result: hubspot.HubspotResult = { ok: true, mock: true }
-        if (item.op === 'add_note') {
+        if (item.op === 'add_note' || item.op === 'add_appointment_note') {
           result = await hubspot.addNote(dealId, String(item.payload.body ?? ''))
         } else if (item.op === 'add_photo') {
           result = await hubspot.addPhotoStub(dealId, {
@@ -369,9 +465,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
             dealId,
             item.payload.pipelineStage as PipelineStage,
           )
+        } else if (item.op === 'attach_takeoff') {
+          result = await hubspot.addNote(
+            dealId,
+            `Takeoff attached: ${String(item.payload.fileName ?? 'file')}`,
+          )
         } else {
           result = await hubspot.updateDealProperties(dealId, {
-            ff_sync: 'update_job',
+            ff_sync: item.op,
             ff_job_id: item.jobId,
           })
         }
@@ -401,12 +502,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
       online,
       user,
       jobs,
+      appointments,
       crew,
+      estimators,
       outbox,
       flushing,
-      login,
+      loginCrew,
+      loginEstimator,
       logout,
       getJob,
+      getAppointment,
       patchJob,
       setActiveStatus,
       setSiteReady,
@@ -420,6 +525,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       toggleChecklist,
       addPhoto,
       saveCloseout,
+      addAppointmentNote,
+      attachTakeoff,
       flushOutbox,
     }),
     [
@@ -427,12 +534,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
       online,
       user,
       jobs,
+      appointments,
       crew,
+      estimators,
       outbox,
       flushing,
-      login,
+      loginCrew,
+      loginEstimator,
       logout,
       getJob,
+      getAppointment,
       patchJob,
       setActiveStatus,
       setSiteReady,
@@ -446,6 +557,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       toggleChecklist,
       addPhoto,
       saveCloseout,
+      addAppointmentNote,
+      attachTakeoff,
       flushOutbox,
     ],
   )

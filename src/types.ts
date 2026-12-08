@@ -5,6 +5,8 @@ export type CrewRole =
   | 'Mixer'
   | 'Other'
 
+export type AppRole = 'crew' | 'estimator'
+
 export type ActiveStatus = 'en_route' | 'on_site' | 'in_progress' | 'completed'
 
 export type PipelineStage =
@@ -25,6 +27,8 @@ export type InventoryCategory = 'jetrock' | 'epoxy' | 'other'
 
 export type EquipmentRemoval = 'customer' | 'feature_flooring' | 'shared'
 
+export type AppointmentStatus = 'confirmed' | 'tentative' | 'rescheduling'
+
 export interface CrewMember {
   id: string
   name: string
@@ -33,10 +37,17 @@ export interface CrewMember {
   onSite: boolean
 }
 
+export interface EstimatorMember {
+  id: string
+  name: string
+  title: string
+}
+
 export interface Contact {
   name: string
   role: string
   phone: string
+  email?: string
 }
 
 export interface Measurements {
@@ -97,6 +108,33 @@ export interface JobNote {
   createdAt: string
 }
 
+export interface TakeoffFile {
+  id: string
+  name: string
+  size: number
+  mimeType: string
+  attachedAt: string
+}
+
+export interface Appointment {
+  id: string
+  subject: string
+  customer: string
+  cityState: string
+  address: string
+  start: string
+  end: string
+  contact: Contact
+  phones: string[]
+  scope: string
+  status: AppointmentStatus
+  hubspotDealId: string
+  driveNotes: string
+  notes: JobNote[]
+  takeoffs: TakeoffFile[]
+  assignedEstimatorId: string
+}
+
 export interface Job {
   id: string
   projectNo: string
@@ -140,6 +178,9 @@ export type OutboxOp =
   | 'hubspot_stage'
   | 'add_note'
   | 'add_photo'
+  | 'update_appointment'
+  | 'add_appointment_note'
+  | 'attach_takeoff'
 
 export interface OutboxItem {
   id: string
@@ -154,5 +195,7 @@ export interface SessionUser {
   id: string
   name: string
   title: string
-  role: CrewRole
+  appRole: AppRole
+  /** Crew install role when appRole is crew */
+  role?: CrewRole
 }

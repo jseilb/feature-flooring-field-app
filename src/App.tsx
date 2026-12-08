@@ -2,14 +2,17 @@ import { Navigate, Route, Routes } from 'react-router-dom'
 import { AppProvider, useApp } from './context/AppContext'
 import { Account } from './pages/Account'
 import { ActiveJob } from './pages/ActiveJob'
+import { AppointmentDetail } from './pages/AppointmentDetail'
 import { Closeout } from './pages/Closeout'
 import { Crew } from './pages/Crew'
+import { EstimatorBoard } from './pages/EstimatorBoard'
 import { Inventory } from './pages/Inventory'
 import { JobBoard } from './pages/JobBoard'
 import { JobBrief } from './pages/JobBrief'
 import { Login } from './pages/Login'
 import { PackList } from './pages/PackList'
 import { Photos } from './pages/Photos'
+import { TonightFlow } from './pages/TonightFlow'
 import { Vehicle } from './pages/Vehicle'
 
 function RequireAuth({ children }: { children: React.ReactNode }) {
@@ -17,6 +20,12 @@ function RequireAuth({ children }: { children: React.ReactNode }) {
   if (!ready) return <div className="loading">Loading field app…</div>
   if (!user) return <Navigate to="/login" replace />
   return children
+}
+
+function Home() {
+  const { user } = useApp()
+  if (user?.appRole === 'estimator') return <EstimatorBoard />
+  return <JobBoard />
 }
 
 function AppRoutes() {
@@ -30,7 +39,7 @@ function AppRoutes() {
         path="/"
         element={
           <RequireAuth>
-            <JobBoard />
+            <Home />
           </RequireAuth>
         }
       />
@@ -59,10 +68,26 @@ function AppRoutes() {
         }
       />
       <Route
+        path="/appointments/:id"
+        element={
+          <RequireAuth>
+            <AppointmentDetail />
+          </RequireAuth>
+        }
+      />
+      <Route
         path="/jobs/:id"
         element={
           <RequireAuth>
             <JobBrief />
+          </RequireAuth>
+        }
+      />
+      <Route
+        path="/jobs/:id/tonight"
+        element={
+          <RequireAuth>
+            <TonightFlow />
           </RequireAuth>
         }
       />
