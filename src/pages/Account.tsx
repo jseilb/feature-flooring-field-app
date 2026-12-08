@@ -78,7 +78,7 @@ export function Account() {
         </button>
         <p className="hint">Install from browser share / Add to Home Screen for phone trial.</p>
       </div>
-      <BottomNav mode="root" />
+      <BottomNav mode={user?.appRole === 'estimator' ? 'estimator' : 'root'} />
     </div>
   )
 }

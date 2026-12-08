@@ -1,9 +1,12 @@
+import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useApp } from '../context/AppContext'
+import type { AppRole } from '../types'
 
 export function Login() {
-  const { login, crew } = useApp()
+  const { loginCrew, loginEstimator, crew, estimators } = useApp()
   const navigate = useNavigate()
+  const [role, setRole] = useState<AppRole | null>(null)
 
   return (
     <div className="login-screen">
@@ -11,28 +14,65 @@ export function Login() {
         FF
       </div>
       <h1>Feature Flooring</h1>
-      <p className="muted">Field crew sign-in · sample data for phone trial</p>
+      <p className="muted">Field app · sample data for phone trial</p>
 
-      <div className="section-label" style={{ textAlign: 'center' }}>
-        Who&apos;s on shift?
-      </div>
-      <div className="stack-gap" style={{ marginTop: 8 }}>
-        {crew.map((member) => (
-          <button
-            key={member.id}
-            type="button"
-            className="btn crew-pick"
-            onClick={() => {
-              if (login(member.id)) navigate('/', { replace: true })
-            }}
-          >
-            <span className="crew-pick-name">{member.name}</span>
-            <span className="muted">
-              {member.title} · {member.role}
-            </span>
+      {!role ? (
+        <>
+          <div className="section-label" style={{ textAlign: 'center' }}>
+            Choose role
+          </div>
+          <div className="stack-gap" style={{ marginTop: 8 }}>
+            <button type="button" className="btn crew-pick" onClick={() => setRole('crew')}>
+              <span className="crew-pick-name">Crew</span>
+              <span className="muted">Install jobs · one job per night</span>
+            </button>
+            <button type="button" className="btn crew-pick" onClick={() => setRole('estimator')}>
+              <span className="crew-pick-name">Estimator</span>
+              <span className="muted">Site-visit appointments · Outlook style</span>
+            </button>
+          </div>
+        </>
+      ) : (
+        <>
+          <button type="button" className="back-link" onClick={() => setRole(null)}>
+            ← Change role
           </button>
-        ))}
-      </div>
+          <div className="section-label" style={{ textAlign: 'center' }}>
+            {role === 'crew' ? "Who's on shift?" : 'Who’s estimating?'}
+          </div>
+          <div className="stack-gap" style={{ marginTop: 8 }}>
+            {role === 'crew'
+              ? crew.map((member) => (
+                  <button
+                    key={member.id}
+                    type="button"
+                    className="btn crew-pick"
+                    onClick={() => {
+                      if (loginCrew(member.id)) navigate('/', { replace: true })
+                    }}
+                  >
+                    <span className="crew-pick-name">{member.name}</span>
+                    <span className="muted">
+                      {member.title} · {member.role}
+                    </span>
+                  </button>
+                ))
+              : estimators.map((member) => (
+                  <button
+                    key={member.id}
+                    type="button"
+                    className="btn crew-pick"
+                    onClick={() => {
+                      if (loginEstimator(member.id)) navigate('/', { replace: true })
+                    }}
+                  >
+                    <span className="crew-pick-name">{member.name}</span>
+                    <span className="muted">{member.title}</span>
+                  </button>
+                ))}
+          </div>
+        </>
+      )}
       <p className="hint" style={{ textAlign: 'center' }}>
         Tap your name to continue. No password for this mock pilot.
       </p>

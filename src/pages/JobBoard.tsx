@@ -1,15 +1,34 @@
+import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { BottomNav } from '../components/BottomNav'
+import { MonthCalendar } from '../components/MonthCalendar'
 import { useApp } from '../context/AppContext'
-import { activeLabel, formatWindow, pipelineLabel } from '../lib/format'
+import {
+  activeLabel,
+  dayKey,
+  formatWindowDates,
+  formatWindowTimes,
+  jobsForDay,
+  pipelineLabel,
+  windowBadge,
+} from '../lib/format'
+import { flowProgress, nextOpenStep } from '../lib/jobFlow'
 import type { Job } from '../types'
 
 function JobCard({ job }: { job: Job }) {
+  const badge = windowBadge(job.installWindowStart, job.installWindowEnd)
+  const next = nextOpenStep(job)
+  const progress = flowProgress(job)
+
   return (
     <Link to={`/jobs/${job.id}`} className="card-button" style={{ textDecoration: 'none' }}>
       <div className="job-card-top">
         <span className="pill pill-maroon">{job.projectNo}</span>
-        <span className="pill pill-muted">{activeLabel(job.activeStatus)}</span>
+        <span className={`pill ${badge === 'Overnight' ? 'pill-night' : 'pill-day'}`}>{badge}</span>
+      </div>
+      <div className="window-block">
+        <div className="window-times">{formatWindowTimes(job.installWindowStart, job.installWindowEnd)}</div>
+        <div className="window-dates">{formatWindowDates(job.installWindowStart, job.installWindowEnd)}</div>
       </div>
       <div className="job-card-mid">
         <div>
@@ -20,21 +39,47 @@ function JobCard({ job }: { job: Job }) {
         </div>
         <span className="chevron">›</span>
       </div>
-      <div className="job-meta">{formatWindow(job.installWindowStart, job.installWindowEnd)}</div>
       <div className="tag-row">
+        <span className="pill pill-muted">{activeLabel(job.activeStatus)}</span>
         <span className="pill pill-outline">{pipelineLabel(job.pipelineStage)}</span>
         <span className="pill pill-muted">{job.jobType}</span>
       </div>
+      {next && job.activeStatus !== 'completed' ? (
+        <div className="flow-hint">
+          Tonight&apos;s path · {progress.done}/{progress.total} · Next: {next.label}
+        </div>
+      ) : null}
     </Link>
   )
 }
 
 export function JobBoard() {
   const { user, jobs, online } = useApp()
+  const [view, setView] = useState<'calendar' | 'list'>('calendar')
+  const now = new Date()
+  const [cursor, setCursor] = useState({ year: now.getFullYear(), month: now.getMonth() })
+  const [selectedKey, setSelectedKey] = useState(dayKey(now))
+
   const mine = jobs.filter((j) => (user ? j.assignedCrewIds.includes(user.id) : true))
-  const inMotion = mine.filter(
-    (j) => j.activeStatus && j.activeStatus !== 'completed',
-  )
+  const inMotion = mine.filter((j) => j.activeStatus && j.activeStatus !== 'completed')
+
+  const markedKeys = useMemo(() => {
+    const keys = new Set<string>()
+    for (const job of mine) {
+      const start = new Date(job.installWindowStart)
+      const end = new Date(job.installWindowEnd)
+      const cursorDay = new Date(start.getFullYear(), start.getMonth(), start.getDate())
+      const last = new Date(end.getFullYear(), end.getMonth(), end.getDate())
+      while (cursorDay <= last) {
+        keys.add(dayKey(cursorDay))
+        cursorDay.setDate(cursorDay.getDate() + 1)
+      }
+    }
+    return keys
+  }, [mine])
+
+  const dayJobs = jobsForDay(mine, selectedKey)
+  const tonight = dayJobs[0]
   const board = mine.filter((j) => !j.activeStatus || j.activeStatus === 'completed')
 
   return (
@@ -44,9 +89,9 @@ export function JobBoard() {
           <div className="brand-row">
             <div className="brand-mark">FF</div>
             <div>
-              <h1>Today&apos;s Jobs</h1>
+              <h1>Crew jobs</h1>
               <p className="page-sub">
-                {user?.name} · {user?.title}
+                {user?.name} · {user?.title} · one job / night
               </p>
             </div>
           </div>
@@ -55,20 +100,96 @@ export function JobBoard() {
           </span>
         </div>
 
-        {inMotion.length > 0 ? (
-          <>
-            <div className="section-label">In motion</div>
-            {inMotion.map((j) => (
-              <JobCard key={j.id} job={j} />
-            ))}
-          </>
-        ) : null}
+        <div className="view-toggle" role="tablist" aria-label="Board view">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={view === 'calendar'}
+            className={view === 'calendar' ? 'active' : undefined}
+            onClick={() => setView('calendar')}
+          >
+            Calendar
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={view === 'list'}
+            className={view === 'list' ? 'active' : undefined}
+            onClick={() => setView('list')}
+          >
+            List
+          </button>
+        </div>
 
-        <div className="section-label">Job board</div>
-        {board.length === 0 ? (
-          <p className="muted">No other jobs assigned to you.</p>
+        {view === 'calendar' ? (
+          <>
+            <MonthCalendar
+              year={cursor.year}
+              month={cursor.month}
+              selectedKey={selectedKey}
+              markedKeys={markedKeys}
+              onSelect={setSelectedKey}
+              onPrevMonth={() =>
+                setCursor((c) => {
+                  const d = new Date(c.year, c.month - 1, 1)
+                  return { year: d.getFullYear(), month: d.getMonth() }
+                })
+              }
+              onNextMonth={() =>
+                setCursor((c) => {
+                  const d = new Date(c.year, c.month + 1, 1)
+                  return { year: d.getFullYear(), month: d.getMonth() }
+                })
+              }
+            />
+
+            <div className="section-label">
+              {new Date(selectedKey + 'T12:00:00').toLocaleDateString(undefined, {
+                weekday: 'long',
+                month: 'short',
+                day: 'numeric',
+              })}
+            </div>
+
+            {tonight ? (
+              <>
+                <JobCard job={tonight} />
+                <Link className="btn btn-primary" to={`/jobs/${tonight.id}/tonight`}>
+                  Start tonight&apos;s checklist
+                </Link>
+                {dayJobs.length > 1 ? (
+                  <p className="hint">
+                    Extra assignment on this day — crews normally run one job per night.
+                  </p>
+                ) : null}
+              </>
+            ) : (
+              <div className="empty-day card">
+                <strong>No job this night</strong>
+                <p className="muted" style={{ marginBottom: 0 }}>
+                  Tap another marked day, or switch to List.
+                </p>
+              </div>
+            )}
+          </>
         ) : (
-          board.map((j) => <JobCard key={j.id} job={j} />)
+          <>
+            {inMotion.length > 0 ? (
+              <>
+                <div className="section-label">In motion</div>
+                {inMotion.map((j) => (
+                  <JobCard key={j.id} job={j} />
+                ))}
+              </>
+            ) : null}
+
+            <div className="section-label">Job board</div>
+            {board.length === 0 ? (
+              <p className="muted">No other jobs assigned to you.</p>
+            ) : (
+              board.map((j) => <JobCard key={j.id} job={j} />)
+            )}
+          </>
         )}
       </div>
       <BottomNav mode="root" />

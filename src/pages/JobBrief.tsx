@@ -4,11 +4,14 @@ import { useApp } from '../context/AppContext'
 import {
   activeLabel,
   equipmentLabel,
-  formatWindow,
+  formatWindowDates,
+  formatWindowTimes,
   mapsUrl,
   pipelineLabel,
   telHref,
+  windowBadge,
 } from '../lib/format'
+import { nextOpenStep } from '../lib/jobFlow'
 
 export function JobBrief() {
   const { id = '' } = useParams()
@@ -26,6 +29,8 @@ export function JobBrief() {
   }
 
   const crew = allCrew.filter((c) => job.assignedCrewIds.includes(c.id))
+  const badge = windowBadge(job.installWindowStart, job.installWindowEnd)
+  const next = nextOpenStep(job)
 
   return (
     <div className="app-shell">
@@ -39,10 +44,26 @@ export function JobBrief() {
             <p className="page-sub">{job.projectNo}</p>
           </div>
           <div className="stack-gap">
+            <span className={`pill ${badge === 'Overnight' ? 'pill-night' : 'pill-day'}`}>
+              {badge}
+            </span>
             <span className="pill pill-maroon">{activeLabel(job.activeStatus)}</span>
             <span className="pill pill-maroon">{pipelineLabel(job.pipelineStage)}</span>
           </div>
         </div>
+
+        <div className="window-block highlight">
+          <div className="window-times">
+            {formatWindowTimes(job.installWindowStart, job.installWindowEnd)}
+          </div>
+          <div className="window-dates">
+            {formatWindowDates(job.installWindowStart, job.installWindowEnd)}
+          </div>
+        </div>
+
+        <Link className="btn btn-primary" to={`/jobs/${job.id}/tonight`} style={{ marginBottom: 12 }}>
+          Tonight&apos;s checklist{next ? ` · Next: ${next.label}` : ''}
+        </Link>
 
         <div className="action-grid">
           <Link className="action-btn" to={`/jobs/${job.id}/active`}>
@@ -73,7 +94,12 @@ export function JobBrief() {
           <dl className="kv">
             <div className="kv-row">
               <dt>Window</dt>
-              <dd>{formatWindow(job.installWindowStart, job.installWindowEnd)}</dd>
+              <dd>
+                <strong>{formatWindowTimes(job.installWindowStart, job.installWindowEnd)}</strong>
+                <div className="muted">
+                  {formatWindowDates(job.installWindowStart, job.installWindowEnd)} · {badge}
+                </div>
+              </dd>
             </div>
             <div className="kv-row">
               <dt>Address</dt>
