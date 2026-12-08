@@ -1,4 +1,5 @@
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb'
+import { emptyOpsChecklist } from '../data/mock'
 import type { Appointment, Job, OutboxItem, SessionUser } from '../types'
 import { SEED_APPOINTMENTS, SEED_JOBS } from '../data/mock'
 
@@ -23,7 +24,7 @@ interface FieldAppDB extends DBSchema {
 
 const DB_NAME = 'ff-field-app'
 const DB_VERSION = 2
-const SEED_VERSION = 3
+const SEED_VERSION = 5
 
 let dbPromise: Promise<IDBPDatabase<FieldAppDB>> | null = null
 
@@ -67,15 +68,33 @@ export async function ensureSeeded() {
   await reseedIfNeeded()
 }
 
+function deriveProjectId(dealId: string | undefined): string {
+  if (!dealId) return 'PRJ-unknown'
+  return dealId.startsWith('HS-') ? `PRJ-${dealId.slice(3)}` : `PRJ-${dealId}`
+}
+
+export function normalizeJob(job: Job): Job {
+  return {
+    ...job,
+    scheduledByUserId: job.scheduledByUserId ?? null,
+    pendingCustomerMessage: job.pendingCustomerMessage ?? null,
+    customerCommsApproved: job.customerCommsApproved ?? null,
+    customerCommsApprovedByUserId: job.customerCommsApprovedByUserId ?? null,
+    hubspotDealId: job.hubspotDealId ?? '',
+    hubspotProjectId: job.hubspotProjectId || deriveProjectId(job.hubspotDealId),
+    opsChecklist: { ...emptyOpsChecklist(), ...(job.opsChecklist ?? {}) },
+  }
+}
+
 export async function loadJobs(): Promise<Job[]> {
   await ensureSeeded()
   const db = await getDb()
-  return db.getAll('jobs')
+  return (await db.getAll('jobs')).map(normalizeJob)
 }
 
 export async function saveJob(job: Job) {
   const db = await getDb()
-  await db.put('jobs', job)
+  await db.put('jobs', normalizeJob(job))
 }
 
 export async function loadAppointments(): Promise<Appointment[]> {

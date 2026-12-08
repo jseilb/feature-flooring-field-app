@@ -7,7 +7,7 @@ import {
   useState,
   type ReactNode,
 } from 'react'
-import { CREW, ESTIMATORS } from '../data/mock'
+import { CREW, ESTIMATORS, OPS } from '../data/mock'
 import {
   enqueueOutbox,
   loadAppointments,
@@ -30,6 +30,8 @@ import type {
   DailyFieldLog,
   EstimatorMember,
   Job,
+  OpsChecklist,
+  OpsMember,
   OutboxItem,
   PipelineStage,
   SessionUser,
@@ -46,11 +48,17 @@ interface AppState {
   appointments: Appointment[]
   crew: CrewMember[]
   estimators: EstimatorMember[]
+  opsManagers: OpsMember[]
   outbox: OutboxItem[]
   flushing: boolean
   loginCrew: (crewId: string) => boolean
   loginEstimator: (estimatorId: string) => boolean
+  loginOps: (opsId: string) => boolean
   logout: () => Promise<void>
+  scheduleJobOntoBoard: (jobId: string) => Promise<void>
+  setPendingCustomerMessage: (jobId: string, message: string) => Promise<void>
+  approveCustomerComms: (jobId: string, approve: boolean) => Promise<void>
+  patchOpsChecklist: (jobId: string, patch: Partial<OpsChecklist>) => Promise<void>
   getJob: (id: string) => Job | undefined
   getAppointment: (id: string) => Appointment | undefined
   patchJob: (id: string, patch: Partial<Job>, op?: OutboxItem['op']) => Promise<void>
@@ -111,6 +119,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [appointments, setAppointments] = useState<Appointment[]>([])
   const [crew, setCrew] = useState<CrewMember[]>(() => CREW.map((c) => ({ ...c })))
   const [estimators] = useState<EstimatorMember[]>(() => ESTIMATORS.map((e) => ({ ...e })))
+  const [opsManagers] = useState<OpsMember[]>(() => OPS.map((o) => ({ ...o })))
   const [outbox, setOutbox] = useState<OutboxItem[]>([])
   const [flushing, setFlushing] = useState(false)
 
@@ -169,7 +178,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
     async (next: Job, op: OutboxItem['op'] = 'update_job', extra?: Record<string, unknown>) => {
       await saveJob(next)
       setJobs((prev) => prev.map((j) => (j.id === next.id ? next : j)))
-      await enqueue(next.id, op, { hubspotDealId: next.hubspotDealId, ...extra })
+      await enqueue(next.id, op, {
+        hubspotProjectId: next.hubspotProjectId,
+        hubspotDealId: next.hubspotDealId,
+        target: 'project',
+        ...extra,
+      })
     },
     [enqueue],
   )
@@ -182,7 +196,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
     ) => {
       await saveAppointment(next)
       setAppointments((prev) => prev.map((a) => (a.id === next.id ? next : a)))
-      await enqueue(next.id, op, { hubspotDealId: next.hubspotDealId, ...extra })
+      await enqueue(next.id, op, {
+        hubspotDealId: next.hubspotDealId,
+        target: 'deal',
+        ...extra,
+      })
     },
     [enqueue],
   )
@@ -224,6 +242,23 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [estimators],
   )
 
+  const loginOps = useCallback(
+    (opsId: string) => {
+      const member = opsManagers.find((o) => o.id === opsId) ?? OPS.find((o) => o.id === opsId)
+      if (!member) return false
+      const session: SessionUser = {
+        id: member.id,
+        name: member.name,
+        title: member.title,
+        appRole: 'ops',
+      }
+      void saveSession(session)
+      setUser(session)
+      return true
+    },
+    [opsManagers],
+  )
+
   const logout = useCallback(async () => {
     await saveSession(null)
     setUser(null)
@@ -233,6 +268,72 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const getAppointment = useCallback(
     (id: string) => appointments.find((a) => a.id === id),
     [appointments],
+  )
+
+  const scheduleJobOntoBoard = useCallback(
+    async (jobId: string) => {
+      if (user?.appRole !== 'ops') return
+      const job = jobs.find((j) => j.id === jobId)
+      if (!job) return
+      await persistJob(
+        {
+          ...job,
+          pipelineStage: 'on_job_board',
+          scheduledByUserId: user.id,
+        },
+        'hubspot_stage',
+        { pipelineStage: 'on_job_board', scheduledByUserId: user.id },
+      )
+    },
+    [jobs, persistJob, user],
+  )
+
+  const setPendingCustomerMessage = useCallback(
+    async (jobId: string, message: string) => {
+      const job = jobs.find((j) => j.id === jobId)
+      if (!job) return
+      await persistJob({
+        ...job,
+        pendingCustomerMessage: message.trim() || null,
+        customerCommsApproved: null,
+        customerCommsApprovedByUserId: null,
+      })
+    },
+    [jobs, persistJob],
+  )
+
+  const approveCustomerComms = useCallback(
+    async (jobId: string, approve: boolean) => {
+      if (user?.appRole !== 'ops') return
+      const job = jobs.find((j) => j.id === jobId)
+      if (!job) return
+      const next: Job = {
+        ...job,
+        customerCommsApproved: approve ? true : false,
+        customerCommsApprovedByUserId: approve ? user.id : null,
+        // Keep draft text so ops can see what was approved / held
+        pendingCustomerMessage: job.pendingCustomerMessage,
+      }
+      await persistJob(next, 'queue_customer_comms', {
+        approve,
+        body: job.pendingCustomerMessage ?? '',
+        contactHint: job.onSiteContact.email || job.onSiteContact.name,
+      })
+    },
+    [jobs, persistJob, user],
+  )
+
+  const patchOpsChecklist = useCallback(
+    async (jobId: string, patch: Partial<OpsChecklist>) => {
+      if (user?.appRole !== 'ops') return
+      const job = jobs.find((j) => j.id === jobId)
+      if (!job) return
+      const opsChecklist = { ...job.opsChecklist, ...patch }
+      await persistJob({ ...job, opsChecklist }, 'update_ops_checklist', {
+        checklist: opsChecklist,
+      })
+    },
+    [jobs, persistJob, user],
   )
 
   const patchJob = useCallback(
@@ -255,7 +356,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
       const next = { ...job, activeStatus: status, pipelineStage }
       await persistJob(next, 'update_job', { activeStatus: status })
       await enqueue(id, 'hubspot_stage', {
+        hubspotProjectId: job.hubspotProjectId,
         hubspotDealId: job.hubspotDealId,
+        target: 'project',
         pipelineStage,
       })
       return true
@@ -299,7 +402,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
       await saveJob(next)
       setJobs((prev) => prev.map((j) => (j.id === next.id ? next : j)))
       await enqueue(id, 'add_note', {
+        hubspotProjectId: job.hubspotProjectId,
         hubspotDealId: job.hubspotDealId,
+        target: 'project',
         body: `${note.author}: ${note.text}`,
       })
     },
@@ -402,7 +507,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
       await saveJob(next)
       setJobs((prev) => prev.map((j) => (j.id === next.id ? next : j)))
       await enqueue(jobId, 'add_photo', {
+        hubspotProjectId: job.hubspotProjectId,
         hubspotDealId: job.hubspotDealId,
+        target: 'project',
         caption: photo.caption,
         phase: photo.phase,
       })
@@ -440,7 +547,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
       }
       await persistJob(next)
       await enqueue(jobId, 'hubspot_stage', {
+        hubspotProjectId: job.hubspotProjectId,
         hubspotDealId: job.hubspotDealId,
+        target: 'project',
         pipelineStage: next.pipelineStage,
       })
     },
@@ -461,7 +570,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
       await saveJob(next)
       setJobs((prev) => prev.map((j) => (j.id === next.id ? next : j)))
       await enqueue(jobId, 'add_field_log', {
+        hubspotProjectId: job.hubspotProjectId,
         hubspotDealId: job.hubspotDealId,
+        target: 'project',
         body: [
           `Field log ${entry.createdAt}`,
           `Work: ${entry.workDone}`,
@@ -538,36 +649,79 @@ export function AppProvider({ children }: { children: ReactNode }) {
     try {
       const items = await loadOutbox()
       for (const item of items) {
+        const projectId = String(item.payload.hubspotProjectId ?? '')
         const dealId = String(item.payload.hubspotDealId ?? '')
-        let result: hubspot.HubspotResult = { ok: true, mock: true }
-        if (
-          item.op === 'add_note' ||
+        const target =
+          item.payload.target === 'deal' ||
+          item.op === 'update_appointment' ||
           item.op === 'add_appointment_note' ||
-          item.op === 'add_field_log'
-        ) {
-          result = await hubspot.addNote(dealId, String(item.payload.body ?? ''))
+          item.op === 'attach_takeoff' ||
+          item.op === 'update_measure'
+            ? 'deal'
+            : 'project'
+        let result: hubspot.HubspotResult = { ok: true, mock: true }
+
+        if (item.op === 'add_note' || item.op === 'add_field_log') {
+          result = await hubspot.addNote(
+            projectId || dealId,
+            String(item.payload.body ?? ''),
+            'project',
+          )
+        } else if (item.op === 'add_appointment_note') {
+          result = await hubspot.addNote(dealId, String(item.payload.body ?? ''), 'deal')
         } else if (item.op === 'add_photo') {
-          result = await hubspot.addPhotoStub(dealId, {
+          result = await hubspot.addPhotoStub(projectId || dealId, {
             caption: String(item.payload.caption ?? ''),
             phase: String(item.payload.phase ?? ''),
           })
         } else if (item.op === 'hubspot_stage') {
-          result = await hubspot.setDealStage(
-            dealId,
+          result = await hubspot.setProjectStage(
+            projectId || dealId,
             item.payload.pipelineStage as PipelineStage,
           )
+        } else if (item.op === 'update_ops_checklist') {
+          const checklist = (item.payload.checklist ?? {}) as Partial<OpsChecklist>
+          result = await hubspot.updateProjectProperties(
+            projectId || dealId,
+            hubspot.checklistToHubspotProps(checklist),
+          )
+        } else if (item.op === 'queue_customer_comms') {
+          if (item.payload.approve) {
+            result = await hubspot.queueCustomerEmail(
+              projectId || dealId,
+              String(item.payload.contactHint ?? ''),
+              String(item.payload.body ?? ''),
+            )
+          } else {
+            result = await hubspot.addProjectNote(
+              projectId || dealId,
+              `Customer message held by ops:\n${String(item.payload.body ?? '')}`,
+            )
+          }
         } else if (item.op === 'attach_takeoff') {
           result = await hubspot.addNote(
             dealId,
             `Takeoff attached: ${String(item.payload.fileName ?? 'file')}`,
+            'deal',
           )
         } else if (item.op === 'update_measure') {
+          const measure = item.payload.measure as SiteMeasure | undefined
           result = await hubspot.updateDealProperties(dealId, {
+            bid_floor_area_sf: measure?.sqFt ?? null,
+            bid_base_length_lf: measure?.linearFtBase ?? null,
+            bid_base_height_in: measure?.baseHeightIn ?? null,
+            bid_existing_floor: measure?.existingFloor || null,
+            bid_site_notes: measure?.notes || null,
             ff_sync: 'update_measure',
             ff_appt_id: item.jobId,
           })
-        } else {
+        } else if (target === 'deal') {
           result = await hubspot.updateDealProperties(dealId, {
+            ff_sync: item.op,
+            ff_appt_id: item.jobId,
+          })
+        } else {
+          result = await hubspot.updateProjectProperties(projectId || dealId, {
             ff_sync: item.op,
             ff_job_id: item.jobId,
           })
@@ -601,11 +755,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
       appointments,
       crew,
       estimators,
+      opsManagers,
       outbox,
       flushing,
       loginCrew,
       loginEstimator,
+      loginOps,
       logout,
+      scheduleJobOntoBoard,
+      setPendingCustomerMessage,
+      approveCustomerComms,
+      patchOpsChecklist,
       getJob,
       getAppointment,
       patchJob,
@@ -635,11 +795,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
       appointments,
       crew,
       estimators,
+      opsManagers,
       outbox,
       flushing,
       loginCrew,
       loginEstimator,
+      loginOps,
       logout,
+      scheduleJobOntoBoard,
+      setPendingCustomerMessage,
+      approveCustomerComms,
+      patchOpsChecklist,
       getJob,
       getAppointment,
       patchJob,

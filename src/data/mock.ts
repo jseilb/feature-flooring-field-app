@@ -5,12 +5,33 @@ import type {
   EstimatorMember,
   Job,
   KitCounts,
+  OpsChecklist,
+  OpsMember,
   PackItem,
   PreJobPlanning,
   SiteMeasure,
   VehicleCheck,
 } from '../types'
 import { emptyPreJobPlanning } from '../lib/preJob'
+
+export function emptyOpsChecklist(): OpsChecklist {
+  return {
+    dateConfirmed: false,
+    depositReceived: false,
+    siteVisitScheduled: false,
+    siteVisitDetails: '',
+    materialWorksheet: false,
+    materialOrdered: false,
+    materialPo: '',
+    materialReceived: false,
+    materialPackedStaged: false,
+    jobReviewedWithCrew: false,
+  }
+}
+
+function opsReady(partial: Partial<OpsChecklist> = {}): OpsChecklist {
+  return { ...emptyOpsChecklist(), ...partial }
+}
 
 export const CREW: CrewMember[] = [
   { id: 'c1', name: 'Mike Torres', role: 'Trowel Man', title: 'Foreman', onSite: true },
@@ -22,6 +43,11 @@ export const CREW: CrewMember[] = [
 export const ESTIMATORS: EstimatorMember[] = [
   { id: 'e1', name: 'Jairo Rivera', title: 'Estimator' },
   { id: 'e2', name: 'Alex Morgan', title: 'Estimator' },
+]
+
+/** Ops oversees crew + schedules/approves customer comms — not the estimator lane. */
+export const OPS: OpsMember[] = [
+  { id: 'ops1', name: 'Brandy', title: 'Operations Manager' },
 ]
 
 function kits(floor6045: number, base6010: number, color: string): KitCounts {
@@ -133,6 +159,10 @@ export const SEED_JOBS: Job[] = [
     assignedCrewIds: ['c1', 'c2', 'c3', 'c4'],
     activeStatus: 'in_progress',
     pipelineStage: 'in_progress',
+    scheduledByUserId: 'ops1',
+    pendingCustomerMessage: null,
+    customerCommsApproved: true,
+    customerCommsApprovedByUserId: 'ops1',
     siteReady: 'yes',
     siteReadyNotes: 'Kitchen cleared except dish machine — wrapped.',
     foremanNotes: '',
@@ -250,7 +280,9 @@ export const SEED_JOBS: Job[] = [
     changeOrderEscalated: null,
     scopeComplete: null,
     customerSignOff: null,
+    hubspotProjectId: 'PRJ-100405',
     hubspotDealId: 'HS-100405',
+    opsChecklist: opsReady({ dateConfirmed: true, depositReceived: true, materialOrdered: true, materialPo: 'PO-405', materialReceived: true, materialPackedStaged: true, jobReviewedWithCrew: true }),
   },
   {
     id: 'j-harbor',
@@ -281,6 +313,11 @@ export const SEED_JOBS: Job[] = [
     assignedCrewIds: ['c1', 'c2', 'c3'],
     activeStatus: null,
     pipelineStage: 'on_job_board',
+    scheduledByUserId: 'ops1',
+    pendingCustomerMessage:
+      'Confirming Harbor View trash-room install — crew ETA ~6:45 AM. Reply to confirm access.',
+    customerCommsApproved: null,
+    customerCommsApprovedByUserId: null,
     siteReady: null,
     siteReadyNotes: '',
     foremanNotes: '',
@@ -346,7 +383,9 @@ export const SEED_JOBS: Job[] = [
     changeOrderEscalated: null,
     scopeComplete: null,
     customerSignOff: null,
+    hubspotProjectId: 'PRJ-100412',
     hubspotDealId: 'HS-100412',
+    opsChecklist: opsReady({ dateConfirmed: true, depositReceived: true, materialOrdered: true, materialPo: 'PO-412', siteVisitScheduled: true, siteVisitDetails: 'Dock keycard confirmed with Pat' }),
   },
   {
     id: 'j-detention',
@@ -377,6 +416,10 @@ export const SEED_JOBS: Job[] = [
     assignedCrewIds: ['c1', 'c2', 'c4'],
     activeStatus: null,
     pipelineStage: 'scheduled',
+    scheduledByUserId: 'ops1',
+    pendingCustomerMessage: null,
+    customerCommsApproved: true,
+    customerCommsApprovedByUserId: 'ops1',
     siteReady: null,
     siteReadyNotes: '',
     foremanNotes: '',
@@ -422,7 +465,9 @@ export const SEED_JOBS: Job[] = [
     changeOrderEscalated: null,
     scopeComplete: null,
     customerSignOff: null,
+    hubspotProjectId: 'PRJ-100418',
     hubspotDealId: 'HS-100418',
+    opsChecklist: opsReady({ dateConfirmed: true, depositReceived: true, materialWorksheet: true }),
   },
   {
     id: 'j-kfc',
@@ -452,7 +497,12 @@ export const SEED_JOBS: Job[] = [
     secondaryContact: { name: 'Tony Vu', role: 'Shift Lead', phone: '410-555-0163' },
     assignedCrewIds: ['c1', 'c3', 'c4'],
     activeStatus: null,
-    pipelineStage: 'scheduled',
+    pipelineStage: 'new_job',
+    scheduledByUserId: null,
+    pendingCustomerMessage:
+      'Overnight Prokete at KFC #4421 — store closed 10pm–5am. Confirm alarm code handoff with GM.',
+    customerCommsApproved: null,
+    customerCommsApprovedByUserId: null,
     siteReady: null,
     siteReadyNotes: '',
     foremanNotes: '',
@@ -498,7 +548,9 @@ export const SEED_JOBS: Job[] = [
     changeOrderEscalated: null,
     scopeComplete: null,
     customerSignOff: null,
+    hubspotProjectId: 'PRJ-100398',
     hubspotDealId: 'HS-100398',
+    opsChecklist: opsReady({ dateConfirmed: true, depositReceived: true, materialOrdered: true }),
   },
   {
     id: 'j-pub',
@@ -529,6 +581,10 @@ export const SEED_JOBS: Job[] = [
     assignedCrewIds: ['c2', 'c3'],
     activeStatus: 'completed',
     pipelineStage: 'completed_awaiting_closeout',
+    scheduledByUserId: 'ops1',
+    pendingCustomerMessage: null,
+    customerCommsApproved: true,
+    customerCommsApprovedByUserId: 'ops1',
     siteReady: 'yes',
     siteReadyNotes: 'Bar section cleared; mats removed.',
     foremanNotes: 'Drains set; need after photos for punch.',
@@ -598,7 +654,9 @@ export const SEED_JOBS: Job[] = [
     changeOrderEscalated: 'no',
     scopeComplete: 'yes',
     customerSignOff: null,
+    hubspotProjectId: 'PRJ-100387',
     hubspotDealId: 'HS-100387',
+    opsChecklist: opsReady({ dateConfirmed: true, depositReceived: true, materialOrdered: true, materialReceived: true, jobReviewedWithCrew: true }),
   },
 ]
 

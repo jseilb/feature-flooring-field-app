@@ -33,6 +33,11 @@ export function Account() {
             HubSpot client: <strong>mock mode</strong> (no browser token)
           </p>
           <p className="muted">
+            Ops / crew writes target <strong>Project</strong> (stages, checklist, notes, photos).
+            Estimator writes target <strong>Deal</strong> (bid_* / measure). Field briefs also read
+            the linked Deal for estimate context.
+          </p>
+          <p className="muted">
             Outbox pending: <strong>{outbox.length}</strong>
           </p>
           <button

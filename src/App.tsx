@@ -27,6 +27,7 @@ function RequireAuth({ children }: { children: React.ReactNode }) {
 function Home() {
   const { user } = useApp()
   if (user?.appRole === 'estimator') return <EstimatorBoard />
+  // Ops uses the same job board with all-jobs visibility + ops actions on briefs
   return <JobBoard />
 }
 
