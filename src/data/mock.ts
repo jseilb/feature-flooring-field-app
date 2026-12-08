@@ -4,9 +4,13 @@ import type {
   CrewMember,
   EstimatorMember,
   Job,
+  KitCounts,
   PackItem,
+  PreJobPlanning,
+  SiteMeasure,
   VehicleCheck,
 } from '../types'
+import { emptyPreJobPlanning } from '../lib/preJob'
 
 export const CREW: CrewMember[] = [
   { id: 'c1', name: 'Mike Torres', role: 'Trowel Man', title: 'Foreman', onSite: true },
@@ -19,6 +23,38 @@ export const ESTIMATORS: EstimatorMember[] = [
   { id: 'e1', name: 'Jairo Rivera', title: 'Estimator' },
   { id: 'e2', name: 'Alex Morgan', title: 'Estimator' },
 ]
+
+function kits(floor6045: number, base6010: number, color: string): KitCounts {
+  return { floor6045, base6010, color }
+}
+
+function preDone(): PreJobPlanning {
+  return {
+    ...emptyPreJobPlanning(),
+    scopeReviewed: true,
+    specialCircumstancesOk: true,
+    crewPlanMatchesApproved: 'yes',
+    materialsStaged: true,
+    equipmentLoaded: true,
+    specialtyItemsReady: true,
+    customerConfirmed: true,
+    etaWindow: '06:00–07:00',
+  }
+}
+
+function emptyMeasure(): SiteMeasure {
+  return {
+    sqFt: null,
+    linearFtBase: null,
+    baseHeightIn: null,
+    kits: kits(0, 0, ''),
+    existingFloor: '',
+    equipmentRemoval: null,
+    overnight: null,
+    notes: '',
+  }
+}
+
 
 const defaultPack = (): PackItem[] => [
   { id: 'p1', label: 'Trowels / floats', group: 'tools', packed: true },
@@ -201,6 +237,19 @@ export const SEED_JOBS: Job[] = [
         createdAt: '2026-12-07T09:15:00',
       },
     ],
+    estimatorName: 'Jairo Rivera',
+    overnight: true,
+    kits: kits(10, 4, 'Copper Blend'),
+    approvedCrewSize: 4,
+    workWindow: 'Day + overnight',
+    projectFolderYear: 2026,
+    projectFolderName: 'The Copper Oven - Frederick MD',
+    preJobPlanning: preDone(),
+    dailyFieldLogs: [],
+    punchList: [],
+    changeOrderEscalated: null,
+    scopeComplete: null,
+    customerSignOff: null,
     hubspotDealId: 'HS-100405',
   },
   {
@@ -284,6 +333,19 @@ export const SEED_JOBS: Job[] = [
     photos: [],
     checklist: jetrockChecklist().map((c) => ({ ...c, done: false })),
     notes: [],
+    estimatorName: 'Jairo Rivera',
+    overnight: false,
+    kits: kits(6, 3, 'Slate Gray'),
+    approvedCrewSize: 3,
+    workWindow: 'Day',
+    projectFolderYear: 2026,
+    projectFolderName: 'Harbor View Apartments - Baltimore',
+    preJobPlanning: emptyPreJobPlanning(),
+    dailyFieldLogs: [],
+    punchList: [],
+    changeOrderEscalated: null,
+    scopeComplete: null,
+    customerSignOff: null,
     hubspotDealId: 'HS-100412',
   },
   {
@@ -347,6 +409,19 @@ export const SEED_JOBS: Job[] = [
     photos: [],
     checklist: repairChecklist(),
     notes: [],
+    estimatorName: 'Alex Morgan',
+    overnight: false,
+    kits: kits(0, 2, 'Gray'),
+    approvedCrewSize: 3,
+    workWindow: 'Day',
+    projectFolderYear: 2026,
+    projectFolderName: 'County Detention Center Kitchen',
+    preJobPlanning: emptyPreJobPlanning(),
+    dailyFieldLogs: [],
+    punchList: [],
+    changeOrderEscalated: null,
+    scopeComplete: null,
+    customerSignOff: null,
     hubspotDealId: 'HS-100418',
   },
   {
@@ -410,6 +485,19 @@ export const SEED_JOBS: Job[] = [
     photos: [],
     checklist: urethaneChecklist(),
     notes: [],
+    estimatorName: 'Jairo Rivera',
+    overnight: true,
+    kits: kits(0, 0, 'Hotline gray'),
+    approvedCrewSize: 3,
+    workWindow: 'Overnight',
+    projectFolderYear: 2026,
+    projectFolderName: 'KFC 4421 Hotline Kitchen',
+    preJobPlanning: emptyPreJobPlanning(),
+    dailyFieldLogs: [],
+    punchList: [],
+    changeOrderEscalated: null,
+    scopeComplete: null,
+    customerSignOff: null,
     hubspotDealId: 'HS-100398',
   },
   {
@@ -495,6 +583,21 @@ export const SEED_JOBS: Job[] = [
         createdAt: '2026-12-03T11:20:00',
       },
     ],
+    estimatorName: 'Alex Morgan',
+    overnight: false,
+    kits: kits(0, 0, 'N/A'),
+    approvedCrewSize: 2,
+    workWindow: 'Day',
+    projectFolderYear: 2026,
+    projectFolderName: 'Red Fox Pub - Frederick',
+    preJobPlanning: preDone(),
+    dailyFieldLogs: [],
+    punchList: [
+      { id: 'pu1', text: 'After photos for punch before invoice', done: false },
+    ],
+    changeOrderEscalated: 'no',
+    scopeComplete: 'yes',
+    customerSignOff: null,
     hubspotDealId: 'HS-100387',
   },
 ]
@@ -522,6 +625,9 @@ export const SEED_APPOINTMENTS: Appointment[] = [
     driveNotes: 'From Annapolis ~90 min; park by marina gate.',
     notes: [],
     takeoffs: [],
+    projectFolderYear: 2026,
+    projectFolderName: 'Lewes Yacht Club',
+    measure: emptyMeasure(),
     assignedEstimatorId: 'e1',
   },
   {
@@ -545,6 +651,9 @@ export const SEED_APPOINTMENTS: Appointment[] = [
     driveNotes: '5 min from Yacht Club.',
     notes: [],
     takeoffs: [],
+    projectFolderYear: 2026,
+    projectFolderName: 'Irish Eyes Pub - Lewes',
+    measure: emptyMeasure(),
     assignedEstimatorId: 'e1',
   },
   {
@@ -567,6 +676,9 @@ export const SEED_APPOINTMENTS: Appointment[] = [
     driveNotes: 'After Irish Eyes; Highway One congestion after 2pm.',
     notes: [],
     takeoffs: [],
+    projectFolderYear: 2026,
+    projectFolderName: 'Dairy Queen Lewes',
+    measure: emptyMeasure(),
     assignedEstimatorId: 'e1',
   },
   {
@@ -597,6 +709,9 @@ export const SEED_APPOINTMENTS: Appointment[] = [
       },
     ],
     takeoffs: [],
+    projectFolderYear: 2026,
+    projectFolderName: "BJ's  #608",
+    measure: emptyMeasure(),
     assignedEstimatorId: 'e1',
   },
   {
@@ -620,6 +735,9 @@ export const SEED_APPOINTMENTS: Appointment[] = [
     driveNotes: 'Old Town — arrive early for street parking.',
     notes: [],
     takeoffs: [],
+    projectFolderYear: 2026,
+    projectFolderName: 'Landini Brothers - Alexandria',
+    measure: emptyMeasure(),
     assignedEstimatorId: 'e1',
   },
   {
@@ -642,6 +760,9 @@ export const SEED_APPOINTMENTS: Appointment[] = [
     driveNotes: 'After Landini; traffic on 50 east.',
     notes: [],
     takeoffs: [],
+    projectFolderYear: 2026,
+    projectFolderName: 'Bay Ridge Christian Church',
+    measure: emptyMeasure(),
     assignedEstimatorId: 'e1',
   },
   {
@@ -665,6 +786,9 @@ export const SEED_APPOINTMENTS: Appointment[] = [
     driveNotes: 'Hampden street parking tight midday.',
     notes: [],
     takeoffs: [],
+    projectFolderYear: 2026,
+    projectFolderName: 'Marta Baltimore',
+    measure: emptyMeasure(),
     assignedEstimatorId: 'e1',
   },
   {
@@ -687,6 +811,9 @@ export const SEED_APPOINTMENTS: Appointment[] = [
     driveNotes: 'May move to Fri — awaiting corporate PO.',
     notes: [],
     takeoffs: [],
+    projectFolderYear: 2026,
+    projectFolderName: 'Royal Farms 166',
+    measure: emptyMeasure(),
     assignedEstimatorId: 'e1',
   },
   {
@@ -710,6 +837,9 @@ export const SEED_APPOINTMENTS: Appointment[] = [
     driveNotes: 'Dockside — use visitor lot.',
     notes: [],
     takeoffs: [],
+    projectFolderYear: 2026,
+    projectFolderName: 'Annapolis Smokehouse',
+    measure: emptyMeasure(),
     assignedEstimatorId: 'e2',
   },
 ]

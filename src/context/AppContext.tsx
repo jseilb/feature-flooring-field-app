@@ -21,16 +21,19 @@ import {
   uid,
 } from '../lib/db'
 import * as hubspot from '../lib/hubspot'
+import { canGoEnRoute } from '../lib/jobFlow'
 import type {
   ActiveStatus,
   Appointment,
   AppRole,
   CrewMember,
+  DailyFieldLog,
   EstimatorMember,
   Job,
   OutboxItem,
   PipelineStage,
   SessionUser,
+  SiteMeasure,
   SiteReady,
   TakeoffFile,
 } from '../types'
@@ -51,7 +54,7 @@ interface AppState {
   getJob: (id: string) => Job | undefined
   getAppointment: (id: string) => Appointment | undefined
   patchJob: (id: string, patch: Partial<Job>, op?: OutboxItem['op']) => Promise<void>
-  setActiveStatus: (id: string, status: ActiveStatus) => Promise<void>
+  setActiveStatus: (id: string, status: ActiveStatus) => Promise<boolean>
   setSiteReady: (id: string, value: SiteReady, notes?: string) => Promise<void>
   saveForemanNotes: (id: string, notes: string) => Promise<void>
   addNote: (id: string, text: string) => Promise<void>
@@ -71,8 +74,22 @@ interface AppState {
     phase: Job['photos'][0]['phase'],
     caption: string,
     dataUrl: string,
+  ) => Promise<string | null>
+  saveCloseout: (
+    jobId: string,
+    payload: {
+      notes: string
+      punchList: Job['punchList']
+      changeOrderEscalated: Job['changeOrderEscalated']
+      scopeComplete: Job['scopeComplete']
+      customerSignOff: Job['customerSignOff']
+    },
   ) => Promise<void>
-  saveCloseout: (jobId: string, notes: string) => Promise<void>
+  saveFieldLog: (
+    jobId: string,
+    log: Omit<DailyFieldLog, 'id' | 'createdAt' | 'author'>,
+  ) => Promise<void>
+  saveAppointmentMeasure: (id: string, measure: SiteMeasure) => Promise<void>
   addAppointmentNote: (id: string, text: string) => Promise<void>
   attachTakeoff: (id: string, file: Omit<TakeoffFile, 'id' | 'attachedAt'>) => Promise<void>
   flushOutbox: () => Promise<{ flushed: number; failed: number }>
@@ -229,9 +246,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
   )
 
   const setActiveStatus = useCallback(
-    async (id: string, status: ActiveStatus) => {
+    async (id: string, status: ActiveStatus): Promise<boolean> => {
       const job = jobs.find((j) => j.id === id)
-      if (!job) return
+      if (!job) return false
+      // Any status advance from not-started requires Pre-Job Planning complete
+      if (!job.activeStatus && !canGoEnRoute(job)) return false
       const pipelineStage = stageForStatus(status)
       const next = { ...job, activeStatus: status, pipelineStage }
       await persistJob(next, 'update_job', { activeStatus: status })
@@ -239,6 +258,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         hubspotDealId: job.hubspotDealId,
         pipelineStage,
       })
+      return true
     },
     [enqueue, jobs, persistJob],
   )
@@ -363,9 +383,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
   )
 
   const addPhoto = useCallback(
-    async (jobId: string, phase: Job['photos'][0]['phase'], caption: string, dataUrl: string) => {
+    async (
+      jobId: string,
+      phase: Job['photos'][0]['phase'],
+      caption: string,
+      dataUrl: string,
+    ): Promise<string | null> => {
       const job = jobs.find((j) => j.id === jobId)
-      if (!job) return
+      if (!job) return null
       const photo = {
         id: uid('ph'),
         phase,
@@ -381,19 +406,37 @@ export function AppProvider({ children }: { children: ReactNode }) {
         caption: photo.caption,
         phase: photo.phase,
       })
+      return photo.id
     },
     [enqueue, jobs],
   )
 
   const saveCloseout = useCallback(
-    async (jobId: string, notes: string) => {
+    async (
+      jobId: string,
+      payload: {
+        notes: string
+        punchList: Job['punchList']
+        changeOrderEscalated: Job['changeOrderEscalated']
+        scopeComplete: Job['scopeComplete']
+        customerSignOff: Job['customerSignOff']
+      },
+    ) => {
       const job = jobs.find((j) => j.id === jobId)
       if (!job) return
+      const stage: PipelineStage =
+        payload.punchList.some((p) => !p.done) || payload.changeOrderEscalated === 'yes'
+          ? 'punchlist'
+          : 'completed_awaiting_closeout'
       const next: Job = {
         ...job,
-        closeoutNotes: notes,
+        closeoutNotes: payload.notes,
+        punchList: payload.punchList,
+        changeOrderEscalated: payload.changeOrderEscalated,
+        scopeComplete: payload.scopeComplete,
+        customerSignOff: payload.customerSignOff,
         activeStatus: 'completed',
-        pipelineStage: 'completed_awaiting_closeout',
+        pipelineStage: stage,
       }
       await persistJob(next)
       await enqueue(jobId, 'hubspot_stage', {
@@ -402,6 +445,50 @@ export function AppProvider({ children }: { children: ReactNode }) {
       })
     },
     [enqueue, jobs, persistJob],
+  )
+
+  const saveFieldLog = useCallback(
+    async (jobId: string, log: Omit<DailyFieldLog, 'id' | 'createdAt' | 'author'>) => {
+      const job = jobs.find((j) => j.id === jobId)
+      if (!job || !user) return
+      const entry: DailyFieldLog = {
+        id: uid('fl'),
+        createdAt: new Date().toISOString(),
+        author: user.name,
+        ...log,
+      }
+      const next = { ...job, dailyFieldLogs: [entry, ...job.dailyFieldLogs] }
+      await saveJob(next)
+      setJobs((prev) => prev.map((j) => (j.id === next.id ? next : j)))
+      await enqueue(jobId, 'add_field_log', {
+        hubspotDealId: job.hubspotDealId,
+        body: [
+          `Field log ${entry.createdAt}`,
+          `Work: ${entry.workDone}`,
+          `Crew: ${entry.crewOnSite}`,
+          `Times: ${entry.startTime}–${entry.endTime} (OT ${entry.overtimeHours}h)`,
+          entry.materialsUsed ? `Materials: ${entry.materialsUsed}` : '',
+          entry.customerTalk ? `Customer: ${entry.customerTalk}` : '',
+          entry.delayCodes.length ? `Delays: ${entry.delayCodes.join(', ')}` : '',
+          entry.delayNotes ? `Delay notes: ${entry.delayNotes}` : '',
+          `Photos: ${entry.photoIds.length}`,
+        ]
+          .filter(Boolean)
+          .join('\n'),
+      })
+    },
+    [enqueue, jobs, user],
+  )
+
+  const saveAppointmentMeasure = useCallback(
+    async (id: string, measure: SiteMeasure) => {
+      const appt = appointments.find((a) => a.id === id)
+      if (!appt) return
+      await persistAppointment({ ...appt, measure }, 'update_measure', {
+        measure: measure as unknown as Record<string, unknown>,
+      })
+    },
+    [appointments, persistAppointment],
   )
 
   const addAppointmentNote = useCallback(
@@ -453,7 +540,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
       for (const item of items) {
         const dealId = String(item.payload.hubspotDealId ?? '')
         let result: hubspot.HubspotResult = { ok: true, mock: true }
-        if (item.op === 'add_note' || item.op === 'add_appointment_note') {
+        if (
+          item.op === 'add_note' ||
+          item.op === 'add_appointment_note' ||
+          item.op === 'add_field_log'
+        ) {
           result = await hubspot.addNote(dealId, String(item.payload.body ?? ''))
         } else if (item.op === 'add_photo') {
           result = await hubspot.addPhotoStub(dealId, {
@@ -470,6 +561,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
             dealId,
             `Takeoff attached: ${String(item.payload.fileName ?? 'file')}`,
           )
+        } else if (item.op === 'update_measure') {
+          result = await hubspot.updateDealProperties(dealId, {
+            ff_sync: 'update_measure',
+            ff_appt_id: item.jobId,
+          })
         } else {
           result = await hubspot.updateDealProperties(dealId, {
             ff_sync: item.op,
@@ -525,6 +621,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       toggleChecklist,
       addPhoto,
       saveCloseout,
+      saveFieldLog,
+      saveAppointmentMeasure,
       addAppointmentNote,
       attachTakeoff,
       flushOutbox,
@@ -557,6 +655,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       toggleChecklist,
       addPhoto,
       saveCloseout,
+      saveFieldLog,
+      saveAppointmentMeasure,
       addAppointmentNote,
       attachTakeoff,
       flushOutbox,

@@ -6,12 +6,14 @@ import { AppointmentDetail } from './pages/AppointmentDetail'
 import { Closeout } from './pages/Closeout'
 import { Crew } from './pages/Crew'
 import { EstimatorBoard } from './pages/EstimatorBoard'
+import { FieldLog } from './pages/FieldLog'
 import { Inventory } from './pages/Inventory'
 import { JobBoard } from './pages/JobBoard'
 import { JobBrief } from './pages/JobBrief'
 import { Login } from './pages/Login'
 import { PackList } from './pages/PackList'
 import { Photos } from './pages/Photos'
+import { PreJobPlanning } from './pages/PreJobPlanning'
 import { TonightFlow } from './pages/TonightFlow'
 import { Vehicle } from './pages/Vehicle'
 
@@ -88,6 +90,22 @@ function AppRoutes() {
         element={
           <RequireAuth>
             <TonightFlow />
+          </RequireAuth>
+        }
+      />
+      <Route
+        path="/jobs/:id/pre-job"
+        element={
+          <RequireAuth>
+            <PreJobPlanning />
+          </RequireAuth>
+        }
+      />
+      <Route
+        path="/jobs/:id/field-log"
+        element={
+          <RequireAuth>
+            <FieldLog />
           </RequireAuth>
         }
       />

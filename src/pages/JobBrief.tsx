@@ -66,6 +66,9 @@ export function JobBrief() {
         </Link>
 
         <div className="action-grid">
+          <Link className="action-btn" to={`/jobs/${job.id}/pre-job`}>
+            Pre-job planning
+          </Link>
           <Link className="action-btn" to={`/jobs/${job.id}/active`}>
             Start / Active job
           </Link>
@@ -77,6 +80,9 @@ export function JobBrief() {
           </Link>
           <Link className="action-btn" to={`/jobs/${job.id}/photos`}>
             Photos &amp; checklist
+          </Link>
+          <Link className="action-btn" to={`/jobs/${job.id}/field-log`}>
+            Daily field log
           </Link>
           <Link className="action-btn" to={`/jobs/${job.id}/pack`}>
             Pack list
@@ -173,6 +179,52 @@ export function JobBrief() {
           </dl>
         </div>
 
+        <div className="section-label">New Job Request brief</div>
+        <div className="card brief-highlight">
+          <dl className="kv">
+            <div className="kv-row">
+              <dt>Estimator</dt>
+              <dd>{job.estimatorName}</dd>
+            </div>
+            <div className="kv-row">
+              <dt>Overnight</dt>
+              <dd>
+                <span className={`pill ${job.overnight ? 'pill-night' : 'pill-day'}`}>
+                  {job.overnight ? 'Overnight / hotel' : 'Day shift'}
+                </span>
+                <div className="muted" style={{ marginTop: 4 }}>
+                  {job.workWindow}
+                </div>
+              </dd>
+            </div>
+            <div className="kv-row">
+              <dt>SF / LF / base</dt>
+              <dd>
+                <strong>
+                  {job.measurements.sqFt} SF · {job.measurements.linearFtBase} LF ·{' '}
+                  {job.measurements.baseHeightIn}&quot;
+                </strong>
+              </dd>
+            </div>
+            <div className="kv-row">
+              <dt>Kits</dt>
+              <dd>
+                <strong>6045 ×{job.kits.floor6045}</strong> floor ·{' '}
+                <strong>6010 ×{job.kits.base6010}</strong> base
+                <div className="muted">{job.kits.color}</div>
+              </dd>
+            </div>
+            <div className="kv-row">
+              <dt>Equipment</dt>
+              <dd>Removal by {equipmentLabel(job.equipmentRemoval)}</dd>
+            </div>
+            <div className="kv-row">
+              <dt>Crew size</dt>
+              <dd>Approved {job.approvedCrewSize}</dd>
+            </div>
+          </dl>
+        </div>
+
         <div className="section-label">Scope</div>
         <div className="card">
           <dl className="kv">
@@ -195,28 +247,6 @@ export function JobBrief() {
             <div className="kv-row">
               <dt>Special notes</dt>
               <dd>{job.specialNotes}</dd>
-            </div>
-            <div className="kv-row">
-              <dt>Equipment</dt>
-              <dd>Removal by {equipmentLabel(job.equipmentRemoval)}</dd>
-            </div>
-          </dl>
-        </div>
-
-        <div className="section-label">Measurements</div>
-        <div className="card">
-          <dl className="kv">
-            <div className="kv-row">
-              <dt>Sq ft</dt>
-              <dd>{job.measurements.sqFt}</dd>
-            </div>
-            <div className="kv-row">
-              <dt>Linear base</dt>
-              <dd>{job.measurements.linearFtBase} ft</dd>
-            </div>
-            <div className="kv-row">
-              <dt>Base height</dt>
-              <dd>{job.measurements.baseHeightIn}&quot;</dd>
             </div>
           </dl>
         </div>

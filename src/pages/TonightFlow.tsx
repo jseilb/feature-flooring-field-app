@@ -2,11 +2,18 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { BottomNav } from '../components/BottomNav'
 import { useApp } from '../context/AppContext'
 import {
+  equipmentLabel,
   formatWindowDates,
   formatWindowTimes,
   windowBadge,
 } from '../lib/format'
-import { closeoutBlockers, flowProgress, nextOpenStep, TONIGHT_STEPS } from '../lib/jobFlow'
+import {
+  closeoutBlockers,
+  enRouteBlockers,
+  flowProgress,
+  nextOpenStep,
+  TONIGHT_STEPS,
+} from '../lib/jobFlow'
 
 export function TonightFlow() {
   const { id = '' } = useParams()
@@ -26,6 +33,7 @@ export function TonightFlow() {
   const progress = flowProgress(job)
   const next = nextOpenStep(job)
   const blockers = closeoutBlockers(job)
+  const enRoute = enRouteBlockers(job)
   const badge = windowBadge(job.installWindowStart, job.installWindowEnd)
 
   return (
@@ -52,6 +60,54 @@ export function TonightFlow() {
             {formatWindowDates(job.installWindowStart, job.installWindowEnd)}
           </div>
         </div>
+
+        <div className="section-label">Pre-job brief (from NJR)</div>
+        <div className="card brief-highlight">
+          <dl className="kv">
+            <div className="kv-row">
+              <dt>Estimator</dt>
+              <dd>{job.estimatorName}</dd>
+            </div>
+            <div className="kv-row">
+              <dt>Overnight</dt>
+              <dd>{job.overnight ? 'Yes · hotel' : 'No · day'}</dd>
+            </div>
+            <div className="kv-row">
+              <dt>SF / LF / base</dt>
+              <dd>
+                {job.measurements.sqFt} SF · {job.measurements.linearFtBase} LF ·{' '}
+                {job.measurements.baseHeightIn}&quot;
+              </dd>
+            </div>
+            <div className="kv-row">
+              <dt>Kits</dt>
+              <dd>
+                6045 ×{job.kits.floor6045} · 6010 ×{job.kits.base6010}
+                <div className="muted">{job.kits.color}</div>
+              </dd>
+            </div>
+            <div className="kv-row">
+              <dt>Equip removal</dt>
+              <dd>{equipmentLabel(job.equipmentRemoval)}</dd>
+            </div>
+          </dl>
+          <Link className="btn" to={`/jobs/${job.id}`} style={{ marginTop: 8 }}>
+            Open full brief
+          </Link>
+        </div>
+
+        {enRoute.length > 0 ? (
+          <div className="card gate-card">
+            <strong>Before En Route</strong>
+            <ul className="gate-list">
+              {enRoute.map((b) => (
+                <li key={b.id}>
+                  <Link to={b.path(job.id)}>{b.label}</Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
 
         <div className="progress-bar" aria-label="Checklist progress">
           <div

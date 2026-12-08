@@ -23,7 +23,7 @@ interface FieldAppDB extends DBSchema {
 
 const DB_NAME = 'ff-field-app'
 const DB_VERSION = 2
-const SEED_VERSION = 2
+const SEED_VERSION = 3
 
 let dbPromise: Promise<IDBPDatabase<FieldAppDB>> | null = null
 
