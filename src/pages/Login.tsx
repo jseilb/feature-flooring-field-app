@@ -15,7 +15,7 @@ export function Login() {
       </div>
       <div className="hazard-stripe" aria-hidden="true" />
       <h1>Feature Flooring</h1>
-      <p className="muted serial-id">Field ops · sample data · phone trial</p>
+      <p className="muted serial-id">Field ops · sample data · phone trial · build 61af21f+</p>
 
       {!role ? (
         <>
