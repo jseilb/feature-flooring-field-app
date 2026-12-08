@@ -4,7 +4,7 @@ import { useApp } from '../context/AppContext'
 import type { AppRole } from '../types'
 
 export function Login() {
-  const { loginCrew, loginEstimator, crew, estimators } = useApp()
+  const { loginCrew, loginEstimator, loginOps, crew, estimators, opsManagers } = useApp()
   const navigate = useNavigate()
   const [role, setRole] = useState<AppRole | null>(null)
 
@@ -22,6 +22,10 @@ export function Login() {
             Choose role
           </div>
           <div className="stack-gap" style={{ marginTop: 8 }}>
+            <button type="button" className="btn crew-pick" onClick={() => setRole('ops')}>
+              <span className="crew-pick-name">Operations</span>
+              <span className="muted">Schedule jobs · approve customer messages</span>
+            </button>
             <button type="button" className="btn crew-pick" onClick={() => setRole('crew')}>
               <span className="crew-pick-name">Crew</span>
               <span className="muted">Install jobs · one job per night</span>
@@ -38,7 +42,11 @@ export function Login() {
             ← Change role
           </button>
           <div className="section-label" style={{ textAlign: 'center' }}>
-            {role === 'crew' ? "Who's on shift?" : 'Who’s estimating?'}
+            {role === 'crew'
+              ? "Who's on shift?"
+              : role === 'ops'
+                ? "Who's in ops?"
+                : "Who's estimating?"}
           </div>
           <div className="stack-gap" style={{ marginTop: 8 }}>
             {role === 'crew'
@@ -57,24 +65,39 @@ export function Login() {
                     </span>
                   </button>
                 ))
-              : estimators.map((member) => (
-                  <button
-                    key={member.id}
-                    type="button"
-                    className="btn crew-pick"
-                    onClick={() => {
-                      if (loginEstimator(member.id)) navigate('/', { replace: true })
-                    }}
-                  >
-                    <span className="crew-pick-name">{member.name}</span>
-                    <span className="muted">{member.title}</span>
-                  </button>
-                ))}
+              : role === 'ops'
+                ? opsManagers.map((member) => (
+                    <button
+                      key={member.id}
+                      type="button"
+                      className="btn crew-pick"
+                      onClick={() => {
+                        if (loginOps(member.id)) navigate('/', { replace: true })
+                      }}
+                    >
+                      <span className="crew-pick-name">{member.name}</span>
+                      <span className="muted">{member.title}</span>
+                    </button>
+                  ))
+                : estimators.map((member) => (
+                    <button
+                      key={member.id}
+                      type="button"
+                      className="btn crew-pick"
+                      onClick={() => {
+                        if (loginEstimator(member.id)) navigate('/', { replace: true })
+                      }}
+                    >
+                      <span className="crew-pick-name">{member.name}</span>
+                      <span className="muted">{member.title}</span>
+                    </button>
+                  ))}
           </div>
         </>
       )}
       <p className="hint" style={{ textAlign: 'center' }}>
-        Tap your name to continue. No password for this mock pilot.
+        Tap your name to continue. Ops (Brandy) schedules jobs and approves customer messages — not
+        the estimator lane.
       </p>
     </div>
   )

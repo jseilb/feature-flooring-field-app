@@ -15,10 +15,16 @@ import {
 import { flowProgress, nextOpenStep } from '../lib/jobFlow'
 import type { Job } from '../types'
 
-function JobCard({ job }: { job: Job }) {
+function JobCard({ job, showOpsHints }: { job: Job; showOpsHints?: boolean }) {
   const badge = windowBadge(job.installWindowStart, job.installWindowEnd)
   const next = nextOpenStep(job)
   const progress = flowProgress(job)
+  const needsBoard =
+    showOpsHints &&
+    (job.pipelineStage === 'scheduled' || job.pipelineStage === 'new_job') &&
+    !job.scheduledByUserId
+  const needsComms =
+    showOpsHints && Boolean(job.pendingCustomerMessage) && job.customerCommsApproved !== true
 
   return (
     <Link to={`/jobs/${job.id}`} className="card-button" style={{ textDecoration: 'none' }}>
@@ -45,8 +51,10 @@ function JobCard({ job }: { job: Job }) {
           <span className="pill pill-outline">{pipelineLabel(job.pipelineStage)}</span>
         ) : null}
         <span className="pill pill-muted">{job.jobType}</span>
+        {needsBoard ? <span className="pill pill-maroon">Needs board</span> : null}
+        {needsComms ? <span className="pill pill-maroon">Comms approval</span> : null}
       </div>
-      {next && job.activeStatus !== 'completed' ? (
+      {next && job.activeStatus !== 'completed' && !showOpsHints ? (
         <div className="flow-hint">
           Tonight&apos;s path · {progress.done}/{progress.total} · Next: {next.label}
         </div>
@@ -61,8 +69,11 @@ export function JobBoard() {
   const now = new Date()
   const [cursor, setCursor] = useState({ year: now.getFullYear(), month: now.getMonth() })
   const [selectedKey, setSelectedKey] = useState(dayKey(now))
+  const isOps = user?.appRole === 'ops'
 
-  const mine = jobs.filter((j) => (user ? j.assignedCrewIds.includes(user.id) : true))
+  const mine = isOps
+    ? jobs
+    : jobs.filter((j) => (user ? j.assignedCrewIds.includes(user.id) : true))
   const inMotion = mine.filter((j) => j.activeStatus && j.activeStatus !== 'completed')
 
   const markedKeys = useMemo(() => {
@@ -93,9 +104,10 @@ export function JobBoard() {
           <div className="brand-row">
             <div className="brand-mark">FF</div>
             <div>
-              <h1>Crew jobs</h1>
+              <h1>{isOps ? 'Ops board' : 'Crew jobs'}</h1>
               <p className="page-sub">
-                {user?.name} · {user?.title} · one job / night
+                {user?.name} · {user?.title}
+                {isOps ? ' · schedule & customer comms' : ' · one job / night'}
               </p>
             </div>
           </div>
@@ -157,10 +169,16 @@ export function JobBoard() {
 
             {tonight ? (
               <>
-                <JobCard job={tonight} />
-                <Link className="btn btn-primary" to={`/jobs/${tonight.id}/tonight`}>
-                  Start tonight&apos;s checklist
-                </Link>
+                <JobCard job={tonight} showOpsHints={isOps} />
+                {!isOps ? (
+                  <Link className="btn btn-primary" to={`/jobs/${tonight.id}/tonight`}>
+                    Start tonight&apos;s checklist
+                  </Link>
+                ) : (
+                  <Link className="btn btn-primary" to={`/jobs/${tonight.id}`}>
+                    Open ops brief
+                  </Link>
+                )}
                 {startingToday.length > 1 ? (
                   <p className="hint">
                     Extra start same day — crews normally run one job per night.
@@ -169,7 +187,7 @@ export function JobBoard() {
               </>
             ) : (
               <div className="empty-day card">
-                <strong>No job this night</strong>
+                <strong>{isOps ? 'No jobs this day' : 'No job this night'}</strong>
                 <p className="muted" style={{ marginBottom: 0 }}>
                   Tap another marked day, or switch to List.
                 </p>
@@ -178,20 +196,36 @@ export function JobBoard() {
           </>
         ) : (
           <>
+            {isOps ? (
+              <>
+                <div className="section-label">Needs ops</div>
+                {mine
+                  .filter(
+                    (j) =>
+                      ((j.pipelineStage === 'scheduled' || j.pipelineStage === 'new_job') &&
+                        !j.scheduledByUserId) ||
+                      (Boolean(j.pendingCustomerMessage) && j.customerCommsApproved !== true),
+                  )
+                  .map((j) => (
+                    <JobCard key={`need-${j.id}`} job={j} showOpsHints />
+                  ))}
+              </>
+            ) : null}
+
             {inMotion.length > 0 ? (
               <>
                 <div className="section-label">In motion</div>
                 {inMotion.map((j) => (
-                  <JobCard key={j.id} job={j} />
+                  <JobCard key={j.id} job={j} showOpsHints={isOps} />
                 ))}
               </>
             ) : null}
 
-            <div className="section-label">Job board</div>
+            <div className="section-label">{isOps ? 'All projects' : 'Job board'}</div>
             {board.length === 0 ? (
-              <p className="muted">No other jobs assigned to you.</p>
+              <p className="muted">{isOps ? 'No projects on the board.' : 'No other jobs assigned to you.'}</p>
             ) : (
-              board.map((j) => <JobCard key={j.id} job={j} />)
+              board.map((j) => <JobCard key={j.id} job={j} showOpsHints={isOps} />)
             )}
           </>
         )}

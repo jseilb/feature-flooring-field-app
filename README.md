@@ -1,6 +1,6 @@
 # Feature Flooring Field App
 
-Mobile-first PWA for Feature Flooring crew field reports (mock data for phone trial).
+Mobile-first PWA for Feature Flooring field ops (sample data for phone trial).
 
 ## Run
 
@@ -16,20 +16,31 @@ npm run build
 npm run preview
 ```
 
-## Demo sign-in
+## Roles
 
-Open the app and tap a crew name (for example Mike Torres / Foreman). No password for this mock pilot.
+- **Operations (Brandy)** — schedules Projects onto the job board, Brandy checklist on Project, approves customer messages. Does not oversee estimating.
+- **Crew** — install path: tonight checklist, active status, inventory, photos, field log, closeout.
+- **Estimator** — site-visit appointments; measure writes map to Deal `bid_*` properties.
 
-Crew: Mike Torres, Jose Ramirez, Ana Patel, Devon Clark.
+## HubSpot model (mock client)
+
+HubSpot is the system of record. The browser client stays mock (no tokens).
+
+| Lane | Object | Writes |
+|------|--------|--------|
+| Ops / crew | **Project** (`0-970`) | `hs_pipeline_stage`, `checklist_*`, notes, photos, customer email queue |
+| Estimating | **Deal** | `bid_*`, appointment measure, takeoffs |
+
+Jobs carry both `hubspotProjectId` and `hubspotDealId` so field/ops can read estimate context from the linked Deal while writing install state to the Project.
+
+See Project store doc `hubspot-crm-map.md` for live portal stage IDs and property names.
 
 ## Flows
 
-- Today’s Jobs (crew-filtered board)
-- Pre-job brief (contacts, timing, maps/call)
-- Active job status rail (En Route → On Site → In Progress → Completed)
-- Roles & crew on-site toggles
-- Inventory ordered / returned / used / damaged + net
-- Pack list, vehicle pre-trip, photos + checklist, closeout
-- Offline IndexedDB outbox + HubSpot client stub (`src/lib/hubspot.ts`)
+- Ops board (all projects, needs-board / comms approval)
+- Crew calendar + tonight path
+- Pre-job planning gate → En Route
+- Active status, inventory, pack/vehicle, photos, field log, closeout
+- Offline IndexedDB outbox → HubSpot-shaped mock flush
 
 Install from the browser (Add to Home Screen) for a phone trial.

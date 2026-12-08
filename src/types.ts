@@ -5,7 +5,7 @@ export type CrewRole =
   | 'Mixer'
   | 'Other'
 
-export type AppRole = 'crew' | 'estimator'
+export type AppRole = 'crew' | 'estimator' | 'ops'
 
 export type ActiveStatus = 'en_route' | 'on_site' | 'in_progress' | 'completed'
 
@@ -50,6 +50,13 @@ export interface CrewMember {
 }
 
 export interface EstimatorMember {
+  id: string
+  name: string
+  title: string
+}
+
+/** Operations — schedules jobs & approves customer comms; oversees crew, not estimators. */
+export interface OpsMember {
   id: string
   name: string
   title: string
@@ -183,6 +190,20 @@ export interface SiteMeasure {
   notes: string
 }
 
+/** Brandy ops checklist — mirrors HubSpot PROJECT checklist_* properties. */
+export interface OpsChecklist {
+  dateConfirmed: boolean
+  depositReceived: boolean
+  siteVisitScheduled: boolean
+  siteVisitDetails: string
+  materialWorksheet: boolean
+  materialOrdered: boolean
+  materialPo: string
+  materialReceived: boolean
+  materialPackedStaged: boolean
+  jobReviewedWithCrew: boolean
+}
+
 export interface Appointment {
   id: string
   subject: string
@@ -231,6 +252,12 @@ export interface Job {
   assignedCrewIds: string[]
   activeStatus: ActiveStatus | null
   pipelineStage: PipelineStage
+  /** Ops user who placed / confirmed the job on the board. */
+  scheduledByUserId: string | null
+  /** Draft outbound customer message awaiting ops approval. */
+  pendingCustomerMessage: string | null
+  customerCommsApproved: boolean | null
+  customerCommsApprovedByUserId: string | null
   siteReady: SiteReady
   siteReadyNotes: string
   foremanNotes: string
@@ -242,6 +269,12 @@ export interface Job {
   photos: PhotoItem[]
   checklist: ChecklistItem[]
   notes: JobNote[]
+  /**
+   * HubSpot PROJECT id (ops/install source of truth).
+   * Stages, field notes, photos, Brandy checklist sync here.
+   */
+  hubspotProjectId: string
+  /** Linked source DEAL — bid_* & estimator fields the app reads for estimate context. */
   hubspotDealId: string
   /** From New Job Request / worksheet */
   estimatorName: string
@@ -257,6 +290,7 @@ export interface Job {
   changeOrderEscalated: TriState
   scopeComplete: TriState
   customerSignOff: TriState
+  opsChecklist: OpsChecklist
 }
 
 export type OutboxOp =
@@ -269,6 +303,8 @@ export type OutboxOp =
   | 'attach_takeoff'
   | 'add_field_log'
   | 'update_measure'
+  | 'update_ops_checklist'
+  | 'queue_customer_comms'
 
 export interface OutboxItem {
   id: string

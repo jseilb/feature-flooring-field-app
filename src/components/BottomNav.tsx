@@ -55,7 +55,7 @@ export function BottomNav({ mode, jobId }: { mode: Mode; jobId?: string }) {
     <nav className="bottom-nav" aria-label="Main">
       <NavLink to="/" end className={({ isActive }) => (isActive ? 'active' : undefined)}>
         <span className="nav-icon">▦</span>
-        JOBS
+        BOARD
       </NavLink>
       <NavLink to="/pack-list" className={({ isActive }) => (isActive ? 'active' : undefined)}>
         <span className="nav-icon">☑</span>
