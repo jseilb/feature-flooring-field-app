@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { BottomNav } from '../components/BottomNav'
 import { useApp } from '../context/AppContext'
 import { activeLabel, formatWhen } from '../lib/format'
+import { canGoEnRoute, enRouteBlockers } from '../lib/jobFlow'
 import type { ActiveStatus, SiteReady } from '../types'
 
 const STATUSES: { id: ActiveStatus; label: string }[] = [
@@ -21,6 +22,7 @@ export function ActiveJob() {
   const [note, setNote] = useState('')
   const [siteNotes, setSiteNotes] = useState(job?.siteReadyNotes ?? '')
   const [saved, setSaved] = useState('')
+  const [gateMsg, setGateMsg] = useState('')
 
   if (!job) {
     return (
@@ -31,8 +33,19 @@ export function ActiveJob() {
     )
   }
 
+  const planningOk = canGoEnRoute(job)
+  const blockers = enRouteBlockers(job)
+
   async function onSiteReady(value: SiteReady) {
     await setSiteReady(job!.id, value, siteNotes)
+  }
+
+  async function onStatus(status: ActiveStatus) {
+    const ok = await setActiveStatus(job!.id, status)
+    if (!ok) {
+      setGateMsg('Finish Pre-Job Planning before En Route.')
+      setTimeout(() => setGateMsg(''), 3500)
+    }
   }
 
   return (
@@ -51,13 +64,29 @@ export function ActiveJob() {
           <span className="pill pill-maroon">{activeLabel(job.activeStatus)}</span>
         </div>
 
+        {!planningOk && !job.activeStatus ? (
+          <div className="card gate-card">
+            <strong>En Route locked</strong>
+            <p style={{ marginBottom: 8 }}>Complete Pre-Job Planning first:</p>
+            <ul className="gate-list">
+              {blockers.map((b) => (
+                <li key={b.id}>
+                  <Link to={b.path(job.id)}>{b.label}</Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
+        {gateMsg ? <p className="hint" style={{ color: 'var(--danger)' }}>{gateMsg}</p> : null}
+
         <div className="status-rail">
           {STATUSES.map((s) => (
             <button
               key={s.id}
               type="button"
               className={job.activeStatus === s.id ? 'active' : undefined}
-              onClick={() => void setActiveStatus(job.id, s.id)}
+              disabled={!job.activeStatus && !planningOk}
+              onClick={() => void onStatus(s.id)}
             >
               {s.label}
             </button>
@@ -66,6 +95,12 @@ export function ActiveJob() {
 
         <div className="section-label">Quick actions</div>
         <div className="action-grid">
+          <Link className="action-btn" to={`/jobs/${job.id}/pre-job`}>
+            Pre-job planning
+          </Link>
+          <Link className="action-btn" to={`/jobs/${job.id}/field-log`}>
+            Daily field log
+          </Link>
           <Link className="action-btn" to={`/jobs/${job.id}/photos`}>
             Photo / checklist
           </Link>

@@ -1,13 +1,16 @@
+import { preJobPlanningComplete } from './preJob'
 import type { Job } from '../types'
 
 export type FlowStepId =
   | 'brief'
+  | 'pre_job'
   | 'vehicle'
   | 'pack'
   | 'en_route'
   | 'on_site'
   | 'inventory'
   | 'photos'
+  | 'field_log'
   | 'closeout'
 
 export interface FlowStep {
@@ -16,6 +19,8 @@ export interface FlowStep {
   path: (jobId: string) => string
   done: (job: Job) => boolean
   requiredForCloseout?: boolean
+  /** Must complete before En Route */
+  requiredForEnRoute?: boolean
 }
 
 export const TONIGHT_STEPS: FlowStep[] = [
@@ -24,6 +29,13 @@ export const TONIGHT_STEPS: FlowStep[] = [
     label: 'Pre-job brief',
     path: (id) => `/jobs/${id}`,
     done: () => true,
+  },
+  {
+    id: 'pre_job',
+    label: 'Pre-job planning',
+    path: (id) => `/jobs/${id}/pre-job`,
+    done: (job) => preJobPlanningComplete(job),
+    requiredForEnRoute: true,
   },
   {
     id: 'vehicle',
@@ -74,10 +86,21 @@ export const TONIGHT_STEPS: FlowStep[] = [
     requiredForCloseout: true,
   },
   {
+    id: 'field_log',
+    label: 'Daily field log',
+    path: (id) => `/jobs/${id}/field-log`,
+    done: (job) => job.dailyFieldLogs.length > 0,
+    requiredForCloseout: true,
+  },
+  {
     id: 'closeout',
     label: 'Closeout',
     path: (id) => `/jobs/${id}/closeout`,
-    done: (job) => job.activeStatus === 'completed' && !!job.closeoutNotes.trim(),
+    done: (job) =>
+      job.activeStatus === 'completed' &&
+      !!job.closeoutNotes.trim() &&
+      job.changeOrderEscalated !== null &&
+      job.scopeComplete !== null,
   },
 ]
 
@@ -87,6 +110,14 @@ export function nextOpenStep(job: Job): FlowStep | undefined {
 
 export function closeoutBlockers(job: Job): FlowStep[] {
   return TONIGHT_STEPS.filter((s) => s.requiredForCloseout && !s.done(job))
+}
+
+export function enRouteBlockers(job: Job): FlowStep[] {
+  return TONIGHT_STEPS.filter((s) => s.requiredForEnRoute && !s.done(job))
+}
+
+export function canGoEnRoute(job: Job): boolean {
+  return enRouteBlockers(job).length === 0
 }
 
 export function flowProgress(job: Job) {

@@ -29,6 +29,18 @@ export type EquipmentRemoval = 'customer' | 'feature_flooring' | 'shared'
 
 export type AppointmentStatus = 'confirmed' | 'tentative' | 'rescheduling'
 
+export type DelayCode =
+  | 'customer_not_ready'
+  | 'access_blocked'
+  | 'materials_short'
+  | 'equipment_issue'
+  | 'weather'
+  | 'crew_shortage'
+  | 'scope_change'
+  | 'other'
+
+export type TriState = 'yes' | 'no' | 'na' | null
+
 export interface CrewMember {
   id: string
   name: string
@@ -54,6 +66,13 @@ export interface Measurements {
   sqFt: number
   linearFtBase: number
   baseHeightIn: number
+}
+
+/** Kit counts from worksheet / New Job Request (6045 floor, 6010 base). */
+export interface KitCounts {
+  floor6045: number
+  base6010: number
+  color: string
 }
 
 export interface Timing {
@@ -116,6 +135,54 @@ export interface TakeoffFile {
   attachedAt: string
 }
 
+/** CREW FORM TEMPLATES — Pre-Job Planning (≥24h before; gates En Route). */
+export interface PreJobPlanning {
+  scopeReviewed: boolean
+  specialCircumstancesOk: boolean
+  crewPlanMatchesApproved: TriState
+  materialsStaged: boolean
+  equipmentLoaded: boolean
+  specialtyItemsReady: boolean
+  customerConfirmed: boolean
+  etaWindow: string
+  riskNotes: string
+  escalateToBrandy: boolean
+}
+
+export interface DailyFieldLog {
+  id: string
+  createdAt: string
+  author: string
+  workDone: string
+  crewOnSite: string
+  startTime: string
+  endTime: string
+  overtimeHours: number
+  materialsUsed: string
+  customerTalk: string
+  delayCodes: DelayCode[]
+  delayNotes: string
+  photoIds: string[]
+}
+
+export interface PunchItem {
+  id: string
+  text: string
+  done: boolean
+}
+
+/** Structured measure capture aligned to worksheet + NJR (estimator). */
+export interface SiteMeasure {
+  sqFt: number | null
+  linearFtBase: number | null
+  baseHeightIn: number | null
+  kits: KitCounts
+  existingFloor: string
+  equipmentRemoval: EquipmentRemoval | null
+  overnight: TriState
+  notes: string
+}
+
 export interface Appointment {
   id: string
   subject: string
@@ -133,6 +200,11 @@ export interface Appointment {
   notes: JobNote[]
   takeoffs: TakeoffFile[]
   assignedEstimatorId: string
+  /** PROJECT MASTER FOLDER year, e.g. 2026 */
+  projectFolderYear: number
+  /** Folder name under Project Folder {year} */
+  projectFolderName: string
+  measure: SiteMeasure
 }
 
 export interface Job {
@@ -171,6 +243,20 @@ export interface Job {
   checklist: ChecklistItem[]
   notes: JobNote[]
   hubspotDealId: string
+  /** From New Job Request / worksheet */
+  estimatorName: string
+  overnight: boolean
+  kits: KitCounts
+  approvedCrewSize: number
+  workWindow: string
+  projectFolderYear: number
+  projectFolderName: string
+  preJobPlanning: PreJobPlanning
+  dailyFieldLogs: DailyFieldLog[]
+  punchList: PunchItem[]
+  changeOrderEscalated: TriState
+  scopeComplete: TriState
+  customerSignOff: TriState
 }
 
 export type OutboxOp =
@@ -181,6 +267,8 @@ export type OutboxOp =
   | 'update_appointment'
   | 'add_appointment_note'
   | 'attach_takeoff'
+  | 'add_field_log'
+  | 'update_measure'
 
 export interface OutboxItem {
   id: string
