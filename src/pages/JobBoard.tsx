@@ -41,7 +41,9 @@ function JobCard({ job }: { job: Job }) {
       </div>
       <div className="tag-row">
         <span className="pill pill-muted">{activeLabel(job.activeStatus)}</span>
-        <span className="pill pill-outline">{pipelineLabel(job.pipelineStage)}</span>
+        {pipelineLabel(job.pipelineStage) !== activeLabel(job.activeStatus) ? (
+          <span className="pill pill-outline">{pipelineLabel(job.pipelineStage)}</span>
+        ) : null}
         <span className="pill pill-muted">{job.jobType}</span>
       </div>
       {next && job.activeStatus !== 'completed' ? (
@@ -79,7 +81,9 @@ export function JobBoard() {
   }, [mine])
 
   const dayJobs = jobsForDay(mine, selectedKey)
-  const tonight = dayJobs[0]
+  // Prefer the job that starts this calendar day (one job / night); fall back to overnight carryover.
+  const startingToday = dayJobs.filter((j) => dayKey(j.installWindowStart) === selectedKey)
+  const tonight = startingToday[0] ?? dayJobs[0]
   const board = mine.filter((j) => !j.activeStatus || j.activeStatus === 'completed')
 
   return (
@@ -157,9 +161,9 @@ export function JobBoard() {
                 <Link className="btn btn-primary" to={`/jobs/${tonight.id}/tonight`}>
                   Start tonight&apos;s checklist
                 </Link>
-                {dayJobs.length > 1 ? (
+                {startingToday.length > 1 ? (
                   <p className="hint">
-                    Extra assignment on this day — crews normally run one job per night.
+                    Extra start same day — crews normally run one job per night.
                   </p>
                 ) : null}
               </>

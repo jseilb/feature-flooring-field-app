@@ -108,7 +108,7 @@ export function AppointmentDetail() {
             {appt.contact.email ? (
               <div className="kv-row">
                 <dt>Email</dt>
-                <dd>
+                <dd style={{ overflowWrap: 'anywhere' }}>
                   <a href={mailtoHref(appt.contact.email)}>{appt.contact.email}</a>
                 </dd>
               </div>
