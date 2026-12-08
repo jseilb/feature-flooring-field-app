@@ -13,8 +13,9 @@ export function Login() {
       <div className="brand-mark" style={{ width: 56, height: 56, fontSize: '1.4rem' }}>
         FF
       </div>
+      <div className="hazard-stripe" aria-hidden="true" />
       <h1>Feature Flooring</h1>
-      <p className="muted">Field app · sample data for phone trial</p>
+      <p className="muted serial-id">Field ops · sample data · phone trial</p>
 
       {!role ? (
         <>

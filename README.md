@@ -22,6 +22,10 @@ npm run preview
 - **Crew** — install path: tonight checklist, active status, inventory, photos, field log, closeout.
 - **Estimator** — site-visit appointments; measure writes map to Deal `bid_*` properties.
 
+## Visual model
+
+Industrial shop-floor UI inspired by the MIT-licensed [DECKPLATE](https://deckplate.netlify.app/) design system (principles only — original CSS, Feature Flooring maroon brand). See Project store `docs/ui-visual-model.md`.
+
 ## HubSpot model (mock client)
 
 HubSpot is the system of record. The browser client stays mock (no tokens).
